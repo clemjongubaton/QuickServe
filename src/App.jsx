@@ -1,0 +1,198 @@
+import { useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
+
+import CustomerMenu from "./pages/CustomerMenu";
+import OwnerDashboard from "./pages/OwnerDashboard";
+import OwnerLogin from "./pages/OwnerLogin";
+import RegisterCafe from "./pages/RegisterCafe";
+import { supabase } from "./lib/supabase";
+
+import { initialCafe, initialMenu } from "./data/menu";
+import {
+  clearSession,
+  getCafeBySlug,
+  getCafeMenu,
+  getOwnerCafe,
+  saveCafeMenu,
+} from "./data/cafeStore";
+
+function CustomerRoute() {
+  const { locale, slug } = useParams();
+  const [cafe, setCafe] = useState(null);
+  const [menu, setMenu] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const foundCafe = await getCafeBySlug(slug, locale);
+        if (!active) return;
+
+        if (!foundCafe) {
+          setCafe(null);
+          setLoading(false);
+          return;
+        }
+
+        const foundMenu = await getCafeMenu(foundCafe.id);
+        if (!active) return;
+        setCafe(foundCafe);
+        setMenu(foundMenu);
+      } catch {
+        if (active) setCafe(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    load();
+    return () => { active = false; };
+  }, [slug, locale]);
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center">Loading menu...</div>;
+  if (!cafe) return <Navigate to="/" replace />;
+
+  return <CustomerMenu cafe={cafe} menu={menu} />;
+}
+
+function AppContent() {
+  const navigate = useNavigate();
+  const [session, setSession] = useState(null);
+  const [cafe, setCafe] = useState(initialCafe);
+  const [menu, setMenu] = useState(initialMenu);
+  const [loadingSession, setLoadingSession] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    async function restoreSession() {
+      try {
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = new Promise((resolve) =>
+          setTimeout(() => resolve({ data: { session: null } }), 5000)
+        );
+
+        const result = await Promise.race([sessionPromise, timeoutPromise]);
+        const authUser = result.data?.session?.user;
+
+        if (authUser && active) {
+          try {
+            const ownerCafe = await Promise.race([
+              getOwnerCafe(authUser.id),
+              new Promise((_, reject) =>
+                setTimeout(() => reject(new Error("Cafe lookup timed out")), 5000)
+              ),
+            ]);
+
+            if (active) {
+              setSession({ ownerId: authUser.id, cafeId: ownerCafe?.id });
+
+              if (ownerCafe) {
+                setCafe(ownerCafe);
+
+                try {
+                  const ownerMenu = await Promise.race([
+                    getCafeMenu(ownerCafe.id),
+                    new Promise((_, reject) =>
+                      setTimeout(() => reject(new Error("Menu lookup timed out")), 5000)
+                    ),
+                  ]);
+                  if (active) setMenu(ownerMenu);
+                } catch (menuError) {
+                  console.error("Unable to load cafe menu:", menuError);
+                }
+              }
+            }
+          } catch (cafeError) {
+            console.error("Unable to restore owner cafe:", cafeError);
+          }
+        }
+      } catch (sessionError) {
+        console.error("Unable to restore Supabase session:", sessionError);
+      } finally {
+        if (active) setLoadingSession(false);
+      }
+    }
+
+    restoreSession();
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, authSession) => {
+      if (!authSession) {
+        setSession(null);
+        setCafe(initialCafe);
+        setMenu(initialMenu);
+      }
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const authenticate = async (nextSession) => {
+    setSession(nextSession);
+    const ownerCafe = await getOwnerCafe(nextSession.ownerId);
+
+    if (ownerCafe) {
+      setCafe(ownerCafe);
+      setMenu(await getCafeMenu(ownerCafe.id));
+    }
+  };
+
+  const setOwnerMenu = async (nextMenu) => {
+    const nextValue = typeof nextMenu === "function" ? nextMenu(menu) : nextMenu;
+    setMenu(nextValue);
+
+    if (session?.cafeId) {
+      await saveCafeMenu(session.cafeId, nextValue);
+    }
+  };
+
+  const logout = async () => {
+    await clearSession();
+    setSession(null);
+    setCafe(initialCafe);
+    setMenu(initialMenu);
+    navigate("/owner/login", { replace: true });
+  };
+
+  if (loadingSession) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+
+  return (
+    <Routes>
+      <Route path="/owner/register" element={<RegisterCafe onAuthenticated={authenticate} />} />
+      <Route path="/owner/login" element={<OwnerLogin onAuthenticated={authenticate} />} />
+      <Route path="/cafe/:locale/:slug" element={<CustomerRoute />} />
+      <Route path="/cafe/:slug" element={<CustomerRoute />} />
+      <Route
+        path="/owner/dashboard"
+        element={
+          session ? (
+            <OwnerDashboard
+              cafe={cafe}
+              setCafe={setCafe}
+              menu={menu}
+              setMenu={setOwnerMenu}
+              onLogout={logout}
+            />
+          ) : (
+            <Navigate to="/owner/login" replace />
+          )
+        }
+      />
+      <Route path="/" element={<Navigate to="/cafe/the-daily-grind" replace />} />
+      <Route path="*" element={<Navigate to="/cafe/the-daily-grind" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
+  );
+}
