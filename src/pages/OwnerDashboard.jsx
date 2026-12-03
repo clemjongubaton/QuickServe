@@ -10,7 +10,7 @@ const emptyForm = {
   description: "",
   price: "",
   image: "",
-  orientation: "landscape",
+  orientation: "portrait",
   sort_order: 0,
   available: true,
   bestseller: false,

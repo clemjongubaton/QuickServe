@@ -251,7 +251,7 @@ export async function saveCafeMenu(cafeId, menu) {
     price: Number(item.price),
     available: item.available,
     image: normalizeImageUrl(item.image),
-    orientation: item.orientation || "landscape",
+    orientation: item.orientation || "portrait",
     sort_order: Number(item.sort_order || 0),
     bestseller: Boolean(item.bestseller),
     recommended: Boolean(item.recommended),

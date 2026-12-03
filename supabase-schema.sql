@@ -30,7 +30,7 @@ create table if not exists public.menu_items (
   price numeric(10,2) not null default 0,
   available boolean not null default true,
   image text default '',
-  orientation text not null default 'landscape' check (orientation in ('landscape', 'portrait')),
+  orientation text not null default 'portrait' check (orientation in ('landscape', 'portrait')),
   sort_order integer not null default 0,
   bestseller boolean not null default false,
   recommended boolean not null default false,
@@ -39,7 +39,7 @@ create table if not exists public.menu_items (
 );
 
 alter table public.menu_items
-  add column if not exists orientation text not null default 'landscape';
+  add column if not exists orientation text not null default 'portrait';
 
 alter table public.menu_items
   add column if not exists sort_order integer not null default 0;

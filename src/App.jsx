@@ -20,8 +20,9 @@ import {
   saveCafeMenu,
 } from "./data/cafeStore";
 
-function CustomerRoute() {
+function CustomerRoute({ businessTypeOverride }) {
   const { businessType, locale, slug } = useParams();
+  const resolvedBusinessType = businessTypeOverride || businessType;
   const [cafe, setCafe] = useState(null);
   const [menu, setMenu] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +32,7 @@ function CustomerRoute() {
 
     async function load() {
       try {
-        const foundCafe = await getCafeBySlug(slug, locale, businessType);
+        const foundCafe = await getCafeBySlug(slug, locale, resolvedBusinessType);
         if (!active) return;
 
         const today = new Date().toISOString().slice(0, 10);
@@ -60,7 +61,7 @@ function CustomerRoute() {
 
     load();
     return () => { active = false; };
-  }, [businessType, slug, locale]);
+  }, [resolvedBusinessType, slug, locale]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">Loading menu...</div>;
   if (!cafe) return <NotFound />;
@@ -185,6 +186,7 @@ function AppContent() {
       <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/admin/register" element={<RegisterCafe />} />
+      <Route path="/cafe/:locale/:slug" element={<CustomerRoute businessTypeOverride="cafe" />} />
       <Route path="/:businessType/:locale/:slug" element={<CustomerRoute />} />
       <Route path="/cafe/:slug" element={<CustomerRoute />} />
       <Route
