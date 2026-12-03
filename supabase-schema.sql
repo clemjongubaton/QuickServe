@@ -7,12 +7,16 @@ create table if not exists public.cafes (
   slug text not null,
   description text not null default 'Fresh food and great drinks.',
   categories text[] not null default array['All','Coffee','Non-Coffee','Pastries'],
+  category_images jsonb not null default '{}'::jsonb,
   primary_color text not null default '#173B30',
   accent_color text not null default '#E9C99A',
   background_color text not null default '#F7F4ED',
   logo_url text not null default '',
-  business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant')),
+  business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe')),
   locale text not null default '',
+  is_active boolean not null default true,
+  menu_starts_on date,
+  menu_ends_on date,
   created_at timestamptz not null default now()
 );
 
@@ -30,6 +34,7 @@ create table if not exists public.menu_items (
   sort_order integer not null default 0,
   bestseller boolean not null default false,
   recommended boolean not null default false,
+  is_new boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -48,6 +53,9 @@ alter table public.menu_items
 alter table public.menu_items
   add column if not exists categories text[] not null default array[]::text[];
 
+alter table public.menu_items
+  add column if not exists is_new boolean not null default false;
+
 alter table public.cafes
   add column if not exists primary_color text not null default '#173B30';
 
@@ -61,7 +69,14 @@ alter table public.cafes
   add column if not exists logo_url text not null default '';
 
 alter table public.cafes
-  add column if not exists business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant'));
+  add column if not exists business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe'));
+
+alter table public.cafes
+  drop constraint if exists cafes_business_type_check;
+
+alter table public.cafes
+  add constraint cafes_business_type_check
+  check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe'));
 
 alter table public.cafes
   add column if not exists locale text not null default '';
@@ -69,38 +84,214 @@ alter table public.cafes
 alter table public.cafes
   add column if not exists categories text[] not null default array['All','Coffee','Non-Coffee','Pastries'];
 
+alter table public.cafes
+  add column if not exists category_images jsonb not null default '{}'::jsonb;
+
+alter table public.cafes
+  add column if not exists is_active boolean not null default true;
+
+alter table public.cafes
+  add column if not exists menu_starts_on date;
+
+alter table public.cafes
+  add column if not exists menu_ends_on date;
+
+create table if not exists public.admin_users (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+alter table public.admin_users enable row level security;
+revoke all on public.admin_users from anon, authenticated;
+grant select on public.admin_users to service_role;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.admin_users
+    where user_id = auth.uid()
+  );
+$$;
+
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to anon, authenticated, service_role;
+
+drop function if exists public.admin_list_owners();
+
+create function public.admin_list_owners()
+returns table (
+  cafe_id uuid,
+  owner_id uuid,
+  owner_email text,
+  cafe_name text,
+  business_type text,
+  slug text,
+  locale text,
+  created_at timestamptz,
+  is_active boolean,
+  menu_starts_on date,
+  menu_ends_on date
+)
+language plpgsql
+stable
+security definer
+set search_path = public, auth, pg_temp
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = '42501';
+  end if;
+
+  return query
+    select c.id, c.owner_id, u.email::text, c.name, c.business_type, c.slug, c.locale,
+      c.created_at, c.is_active, c.menu_starts_on, c.menu_ends_on
+    from public.cafes c
+    left join auth.users u on u.id = c.owner_id
+    order by c.created_at desc;
+end;
+$$;
+
+revoke all on function public.admin_list_owners() from public, anon;
+grant execute on function public.admin_list_owners() to authenticated;
+
+create or replace function public.admin_update_cafe_access(
+  p_cafe_id uuid,
+  p_is_active boolean,
+  p_menu_starts_on date,
+  p_menu_ends_on date
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = '42501';
+  end if;
+
+  if p_menu_starts_on is not null
+    and p_menu_ends_on is not null
+    and p_menu_starts_on > p_menu_ends_on then
+    raise exception 'The menu end date must be on or after the start date.';
+  end if;
+
+  update public.cafes
+  set is_active = p_is_active,
+      menu_starts_on = p_menu_starts_on,
+      menu_ends_on = p_menu_ends_on
+  where id = p_cafe_id;
+
+  if not found then
+    raise exception 'Cafe not found.';
+  end if;
+end;
+$$;
+
+revoke all on function public.admin_update_cafe_access(uuid, boolean, date, date) from public, anon;
+grant execute on function public.admin_update_cafe_access(uuid, boolean, date, date) to authenticated;
+
+create or replace function public.protect_cafe_access_settings()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.role() <> 'service_role' and auth.uid() is not null and not public.is_admin() then
+    if tg_op = 'INSERT' then
+      if new.is_active is distinct from true
+        or new.menu_starts_on is not null
+        or new.menu_ends_on is not null then
+        raise exception 'Only an admin can set cafe access settings.' using errcode = '42501';
+      end if;
+    elsif new.is_active is distinct from old.is_active
+      or new.menu_starts_on is distinct from old.menu_starts_on
+      or new.menu_ends_on is distinct from old.menu_ends_on then
+      raise exception 'Only an admin can change cafe access settings.' using errcode = '42501';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_cafe_access_settings on public.cafes;
+create trigger protect_cafe_access_settings
+  before insert or update on public.cafes
+  for each row execute function public.protect_cafe_access_settings();
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'cafes_menu_date_range_check'
+      and conrelid = 'public.cafes'::regclass
+  ) then
+    alter table public.cafes
+      add constraint cafes_menu_date_range_check
+      check (menu_starts_on is null or menu_ends_on is null or menu_starts_on <= menu_ends_on);
+  end if;
+end;
+$$;
+
 grant usage on schema public to anon, authenticated;
 grant select on public.cafes to anon, authenticated;
 grant select on public.menu_items to anon, authenticated;
 grant insert, update, delete on public.cafes to authenticated;
 grant insert, update, delete on public.menu_items to authenticated;
+grant select, insert on public.cafes to service_role;
 
 alter table public.cafes enable row level security;
 alter table public.menu_items enable row level security;
 
 drop policy if exists "Public can view cafes" on public.cafes;
+drop policy if exists "Public can view active cafes" on public.cafes;
+drop policy if exists "Owners can view their cafe" on public.cafes;
+drop policy if exists "Admins can view all cafes" on public.cafes;
 drop policy if exists "Owners can insert their cafe" on public.cafes;
 drop policy if exists "Owners can update their cafe" on public.cafes;
 drop policy if exists "Public can view menu_items" on public.menu_items;
 drop policy if exists "Public can view menu items" on public.menu_items;
+drop policy if exists "Public can view menus for active cafes" on public.menu_items;
 drop policy if exists "Owners can manage their menu items" on public.menu_items;
 
-create policy "Public can view cafes"
+create policy "Public can view active cafes"
   on public.cafes for select
-  using (true);
+  using (
+    is_active
+    and (menu_starts_on is null or menu_starts_on <= current_date)
+    and (menu_ends_on is null or menu_ends_on >= current_date)
+  );
 
-create policy "Owners can insert their cafe"
-  on public.cafes for insert
-  with check (auth.uid() = owner_id);
+create policy "Owners can view their cafe"
+  on public.cafes for select
+  using (auth.uid() = owner_id);
+
+create policy "Admins can view all cafes"
+  on public.cafes for select
+  using (public.is_admin());
 
 create policy "Owners can update their cafe"
   on public.cafes for update
   using (auth.uid() = owner_id)
   with check (auth.uid() = owner_id);
 
-create policy "Public can view menu items"
+create policy "Public can view menus for active cafes"
   on public.menu_items for select
-  using (true);
+  using (
+    exists (
+      select 1 from public.cafes
+      where cafes.id = menu_items.cafe_id
+        and cafes.is_active
+        and (cafes.menu_starts_on is null or cafes.menu_starts_on <= current_date)
+        and (cafes.menu_ends_on is null or cafes.menu_ends_on >= current_date)
+    )
+  );
 
 create policy "Owners can manage their menu items"
   on public.menu_items for all
@@ -120,4 +311,20 @@ create policy "Owners can manage their menu items"
   );
 
 alter table public.cafes drop constraint if exists cafes_slug_key;
-create unique index if not exists cafes_locale_slug_key on public.cafes(locale, slug);
+drop index if exists public.cafes_locale_slug_key;
+create unique index if not exists cafes_business_type_locale_slug_key
+  on public.cafes(business_type, locale, slug);
+
+do $$
+begin
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'menu_items'
+      and column_name = 'whats_new'
+  ) then
+    execute 'update public.menu_items set is_new = whats_new where is_new = false';
+  end if;
+end;
+$$;

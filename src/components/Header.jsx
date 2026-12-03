@@ -1,7 +1,7 @@
 function Header() {
   return (
     <header>
-      <h1>QuickServe</h1>
+      <h1>PH QuickServe</h1>
     </header>
   );
 }

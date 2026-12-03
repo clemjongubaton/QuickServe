@@ -16,3 +16,26 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+
+button,
+select,
+label[for],
+.cursor-pointer {
+  cursor: default;
+}
+
+a,
+button,
+select,
+label:has(input[type='checkbox']),
+label:has(input[type='radio']) {
+  cursor: default;
+}
+
+a:hover,
+button:not(:disabled):hover,
+select:hover,
+label:has(input[type='checkbox']):hover,
+label:has(input[type='radio']):hover {
+  cursor: pointer;
+}

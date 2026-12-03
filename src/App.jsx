@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
-import { HashRouter, Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
 
 import CustomerMenu from "./pages/CustomerMenu";
 import OwnerDashboard from "./pages/OwnerDashboard";
 import OwnerLogin from "./pages/OwnerLogin";
 import RegisterCafe from "./pages/RegisterCafe";
+import AdminLogin from "./pages/AdminLogin";
+import AdminDashboard from "./pages/AdminDashboard";
+import NotFound from "./pages/NotFound";
 import { supabase } from "./lib/supabase";
+import { ToastProvider, useToast } from "./components/Toast";
 
 import { initialCafe, initialMenu } from "./data/menu";
 import {
@@ -17,7 +21,7 @@ import {
 } from "./data/cafeStore";
 
 function CustomerRoute() {
-  const { locale, slug } = useParams();
+  const { businessType, locale, slug } = useParams();
   const [cafe, setCafe] = useState(null);
   const [menu, setMenu] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,11 +31,18 @@ function CustomerRoute() {
 
     async function load() {
       try {
-        const foundCafe = await getCafeBySlug(slug, locale);
+        const foundCafe = await getCafeBySlug(slug, locale, businessType);
         if (!active) return;
 
-        if (!foundCafe) {
+        const today = new Date().toISOString().slice(0, 10);
+        const outsideMenuDateRange = foundCafe && (
+          (foundCafe.menu_starts_on && foundCafe.menu_starts_on > today)
+          || (foundCafe.menu_ends_on && foundCafe.menu_ends_on < today)
+        );
+
+        if (!foundCafe || foundCafe.is_active === false || outsideMenuDateRange) {
           setCafe(null);
+          setMenu([]);
           setLoading(false);
           return;
         }
@@ -49,15 +60,16 @@ function CustomerRoute() {
 
     load();
     return () => { active = false; };
-  }, [slug, locale]);
+  }, [businessType, slug, locale]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">Loading menu...</div>;
-  if (!cafe) return <Navigate to="/" replace />;
+  if (!cafe) return <NotFound />;
 
   return <CustomerMenu cafe={cafe} menu={menu} />;
 }
 
 function AppContent() {
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [session, setSession] = useState(null);
   const [cafe, setCafe] = useState(initialCafe);
@@ -147,7 +159,12 @@ function AppContent() {
     setMenu(nextValue);
 
     if (session?.cafeId) {
-      await saveCafeMenu(session.cafeId, nextValue);
+      try {
+        await saveCafeMenu(session.cafeId, nextValue);
+      } catch (error) {
+        console.error("Unable to save cafe menu:", error);
+        showToast(error.message || "Unable to save menu. Check the database migration.", "error");
+      }
     }
   };
 
@@ -157,15 +174,18 @@ function AppContent() {
     setCafe(initialCafe);
     setMenu(initialMenu);
     navigate("/owner/login", { replace: true });
+    showToast("Logged out successfully.");
   };
 
   if (loadingSession) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
 
   return (
     <Routes>
-      <Route path="/owner/register" element={<RegisterCafe onAuthenticated={authenticate} />} />
       <Route path="/owner/login" element={<OwnerLogin onAuthenticated={authenticate} />} />
-      <Route path="/cafe/:locale/:slug" element={<CustomerRoute />} />
+      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="/admin" element={<AdminDashboard />} />
+      <Route path="/admin/register" element={<RegisterCafe />} />
+      <Route path="/:businessType/:locale/:slug" element={<CustomerRoute />} />
       <Route path="/cafe/:slug" element={<CustomerRoute />} />
       <Route
         path="/owner/dashboard"
@@ -184,15 +204,17 @@ function AppContent() {
         }
       />
       <Route path="/" element={<Navigate to="/owner/login" replace />} />
-      <Route path="*" element={<Navigate to="/owner/login" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
 
 export default function App() {
   return (
-    <HashRouter>
-      <AppContent />
-    </HashRouter>
+    <BrowserRouter>
+      <ToastProvider>
+        <AppContent />
+      </ToastProvider>
+    </BrowserRouter>
   );
 }

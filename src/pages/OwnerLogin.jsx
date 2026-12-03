@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Coffee, LockKeyhole } from "lucide-react";
 import { loginOwner } from "../data/cafeStore";
+import { useToast } from "../components/Toast";
 
 export default function OwnerLogin({ onAuthenticated }) {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -18,9 +20,11 @@ export default function OwnerLogin({ onAuthenticated }) {
     try {
       const session = await loginOwner(email, password);
       onAuthenticated(session);
+      showToast("Login successful.");
       navigate("/owner/dashboard", { replace: true });
     } catch (err) {
       setError(err.message);
+      showToast(err.message, "error");
     } finally {
       setLoading(false);
     }
@@ -57,8 +61,13 @@ export default function OwnerLogin({ onAuthenticated }) {
         </form>
 
         <p className="text-center text-sm mt-5 text-gray-500">
-          New cafe? <Link to="/owner/register" className="text-[#173B30] font-bold">Register here</Link>
+          Need an owner account? <a href="mailto:phquickserve@gmail.com?subject=Cafe%20Registration" className="text-[#173B30] font-bold">Contact PH QuickServe</a>
         </p>
+
+        <p className="text-center text-xs mt-4 text-gray-400">
+          <Link to="/admin/login" className="hover:underline">Admin sign in</Link>
+        </p>
+
       </div>
     </div>
   );
