@@ -12,7 +12,13 @@ export default function CustomerMenu({ cafe, menu }) {
 
   const categories = ["All", ...cafe.categories
     .filter((category) => category !== "All")
-    .filter((category) => menu.some((item) => item.category === category))];
+    .filter((category) => menu.some((item) => {
+      const itemCategories = Array.isArray(item.categories)
+        ? item.categories
+        : (item.category ? [item.category] : []);
+
+      return itemCategories.includes(category);
+    }))];
 
   const filteredMenu = [...menu]
     .sort((a, b) => {

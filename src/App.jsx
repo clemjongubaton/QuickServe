@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
+import { HashRouter, Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
 
 import CustomerMenu from "./pages/CustomerMenu";
 import OwnerDashboard from "./pages/OwnerDashboard";
@@ -183,16 +183,16 @@ function AppContent() {
           )
         }
       />
-      <Route path="/" element={<Navigate to="/cafe/the-daily-grind" replace />} />
-      <Route path="*" element={<Navigate to="/cafe/the-daily-grind" replace />} />
+      <Route path="/" element={<Navigate to="/owner/login" replace />} />
+      <Route path="*" element={<Navigate to="/owner/login" replace />} />
     </Routes>
   );
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <AppContent />
-    </BrowserRouter>
+    </HashRouter>
   );
 }

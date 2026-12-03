@@ -374,6 +374,57 @@ export default function OwnerDashboard({
               )}
             </div>
           </form>
+        ) : activeTab === "profile" ? (
+          <section className="bg-white rounded-2xl p-5 shadow-sm mb-8">
+            <h3 className="font-bold text-lg mb-4">Cafe Details & Appearance</h3>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className="text-sm font-medium">
+                Cafe name
+                <input type="text" value={theme.name} onChange={(event) => setTheme({ ...theme, name: event.target.value })} className="mt-2 h-12 w-full rounded-lg border px-3" />
+              </label>
+              <label className="text-sm font-medium">
+                Cafe URL
+                <div className="mt-2 flex h-12 items-center rounded-lg border overflow-hidden">
+                  <span className="px-3 text-gray-400">/cafe/{theme.locale}/</span>
+                  <input type="text" value={theme.slug} onChange={(event) => setTheme({ ...theme, slug: slugify(event.target.value) })} className="h-full flex-1 px-3 outline-none" />
+                </div>
+              </label>
+              <label className="text-sm font-medium sm:col-span-2">
+                Cafe description
+                <textarea value={theme.description} onChange={(event) => setTheme({ ...theme, description: event.target.value })} className="mt-2 min-h-20 w-full rounded-lg border p-3" />
+              </label>
+              <label className="text-sm font-medium">
+                Primary color
+                <input type="color" value={theme.primary_color} onChange={(event) => setTheme({ ...theme, primary_color: event.target.value })} className="mt-2 h-12 w-full rounded-lg border cursor-pointer" />
+              </label>
+              <label className="text-sm font-medium">
+                Accent color
+                <input type="color" value={theme.accent_color} onChange={(event) => setTheme({ ...theme, accent_color: event.target.value })} className="mt-2 h-12 w-full rounded-lg border cursor-pointer" />
+              </label>
+              <label className="text-sm font-medium">
+                Background color
+                <input type="color" value={theme.background_color} onChange={(event) => setTheme({ ...theme, background_color: event.target.value })} className="mt-2 h-12 w-full rounded-lg border cursor-pointer" />
+              </label>
+              <label className="text-sm font-medium">
+                Business type
+                <select value={theme.business_type} onChange={(event) => setTheme({ ...theme, business_type: event.target.value })} className="mt-2 h-12 w-full rounded-lg border bg-white px-3">
+                  <option value="cafe">Cafe</option>
+                  <option value="restaurant">Restaurant</option>
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                Locale
+                <input type="text" value={theme.locale} onChange={(event) => setTheme({ ...theme, locale: slugify(event.target.value) })} className="mt-2 h-12 w-full rounded-lg border px-3" />
+              </label>
+              <label className="text-sm font-medium sm:col-span-2">
+                Cafe logo URL
+                <input type="url" value={theme.logo_url} onChange={(event) => setTheme({ ...theme, logo_url: event.target.value })} placeholder="https://example.com/logo.png" className="mt-2 h-12 w-full rounded-lg border px-3" />
+              </label>
+            </div>
+            <button type="button" onClick={saveTheme} className="mt-5 bg-[#173B30] text-white px-6 py-3 rounded-lg">
+              Save Details & Appearance
+            </button>
+          </section>
         ) : activeTab === "categories" ? (
           <section className="bg-white rounded-2xl p-5 shadow-sm mb-8">
             <h3 className="font-bold text-lg mb-4">Menu Categories</h3>

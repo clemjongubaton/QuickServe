@@ -1,7 +1,7 @@
 export const initialCafe = {
   id: "initial-cafe",
   name: "The Daily Grind",
-  slug: "the-daily-grind",
+  slug: "login",
   description: "Your daily dose of good coffee.",
   categories: ["All", "Coffee", "Non-Coffee", "Pastries"],
 }

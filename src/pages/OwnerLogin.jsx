@@ -33,7 +33,7 @@ export default function OwnerLogin({ onAuthenticated }) {
           <Coffee size={24} />
         </div>
         <h1 className="text-2xl font-bold text-center">Owner login</h1>
-        <p className="text-sm text-gray-500 text-center mt-1 mb-6">Manage your cafe menu</p>
+        <p className="text-sm text-gray-500 text-center mt-1 mb-6">Manage your menu</p>
 
         {error && <p className="mb-4 rounded-lg bg-red-50 text-red-700 p-3 text-sm">{error}</p>}
 
