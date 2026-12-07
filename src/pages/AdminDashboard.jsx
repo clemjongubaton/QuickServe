@@ -108,7 +108,7 @@ export default function AdminDashboard() {
             <button type="button" onClick={() => navigate("/admin/login", { replace: true })} className="mt-3 text-sm underline">Go to admin sign in</button>
           </div>
         ) : owners.length === 0 ? (
-          <p className="py-10 text-center text-gray-500">No cafe owners found.</p>
+          <p className="py-10 text-center text-gray-500">No store owners found.</p>
         ) : (
           <div className="overflow-x-auto border border-[#d9ddd7] rounded-lg bg-white">
             <table className="w-full min-w-[850px] text-left text-sm">

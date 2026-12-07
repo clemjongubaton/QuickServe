@@ -61,7 +61,7 @@ export async function registerCafe({ name, slug, description, email, password, p
   const normalizedEmail = email.trim().toLowerCase();
   const normalizedLocale = slugify(locale);
 
-  if (!normalizedSlug) throw new Error("A valid cafe URL slug is required.");
+  if (!normalizedSlug) throw new Error("A valid store URL slug is required.");
   if (!normalizedLocale) throw new Error("A locale is required.");
 
   const { data: existingCafe } = await supabase
@@ -71,7 +71,7 @@ export async function registerCafe({ name, slug, description, email, password, p
     .eq("locale", normalizedLocale)
     .maybeSingle();
 
-  if (existingCafe) throw new Error("That cafe URL is already taken.");
+  if (existingCafe) throw new Error("That store URL is already taken.");
 
   let authData;
   const signUpResult = await supabase.auth.signUp({
@@ -138,7 +138,7 @@ export async function loginOwner(email, password) {
     .maybeSingle();
 
   if (cafeError) throw new Error(cafeError.message);
-  if (!cafe) throw new Error("No cafe is registered for this account.");
+  if (!cafe) throw new Error("No store is registered for this account.");
 
   const session = { ownerId: data.user.id, cafeId: cafe.id };
   saveSession(session);

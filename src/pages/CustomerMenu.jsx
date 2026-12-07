@@ -1,7 +1,15 @@
 import { useState } from "react";
-import { Search, Coffee, UtensilsCrossed } from "lucide-react";
+import { Info, Search, UtensilsCrossed } from "lucide-react";
 import { getThemedCategoryImage, normalizeImageUrl } from "../data/cafeStore";
 import ThemedCategoryImage from "../components/ThemedCategoryImage";
+import StoreLogo from "../components/StoreLogo";
+import ProductBadge from "../components/ProductBadge";
+import FormattedDescription from "../components/FormattedDescription";
+import HighlightFilter from "../components/HighlightFilter";
+import StyledStoreName from "../components/StyledStoreName";
+import { sortCustomerMenu } from "../data/menuOrder";
+import { getFontFamily } from "../lib/googleFonts";
+import useGoogleFont from "../lib/useGoogleFont";
 
 export default function CustomerMenu({ cafe, menu }) {
   const [category, setCategory] = useState("All");
@@ -11,6 +19,14 @@ export default function CustomerMenu({ cafe, menu }) {
   const primaryColor = cafe.primary_color || "#173B30";
   const accentColor = cafe.accent_color || "#E9C99A";
   const backgroundColor = cafe.background_color || "#F7F4ED";
+  const storeNameFontFamily = cafe.store_name_font_family;
+  const storeNameFontSize = Number(cafe.store_name_font_size) || 30;
+  const storeNameFontColor = cafe.store_name_font_color || "#FFFFFF";
+  const descriptionFontFamily = cafe.description_font_family;
+  const descriptionFontSize = Number(cafe.description_font_size) || 14;
+  const logoSize = Number(cafe.logo_size) || 80;
+  useGoogleFont(storeNameFontFamily);
+  useGoogleFont(descriptionFontFamily);
 
   const categories = ["All", ...cafe.categories
     .filter((category) => category !== "All" && category !== "New" && category !== "What's New")
@@ -22,12 +38,7 @@ export default function CustomerMenu({ cafe, menu }) {
       return itemCategories.includes(category);
     }))];
 
-  const baseFilteredMenu = [...menu]
-    .sort((a, b) => {
-      if (Boolean(a.is_new) !== Boolean(b.is_new)) return a.is_new ? -1 : 1;
-      if (Boolean(a.available) !== Boolean(b.available)) return a.available ? -1 : 1;
-      return Number(a.sort_order || 0) - Number(b.sort_order || 0);
-    })
+  const baseFilteredMenu = sortCustomerMenu(menu, cafe.sold_out_display)
     .filter((item) => {
       const itemCategories = Array.isArray(item.categories)
         ? item.categories
@@ -93,11 +104,17 @@ export default function CustomerMenu({ cafe, menu }) {
           src={getItemImage(item)}
           theme={{ primary: primaryColor, accent: accentColor, background: backgroundColor }}
           alt={item.name}
-          className={`w-full ${item.image ? (item.orientation === "portrait" ? "object-contain bg-white p-2" : "object-cover") : "object-scale-down bg-white p-2"} ${item.orientation === "portrait" ? "h-64" : "h-44"}`}
+          className={`w-full ${item.image ? (item.orientation === "portrait" ? "object-contain bg-white p-2" : "object-cover") : "object-scale-down bg-white p-2"} ${item.orientation === "portrait" ? "h-64" : "h-44"} ${item.available ? "" : "grayscale opacity-75"}`}
         />
       ) : (
-        <div className={`${item.orientation === "portrait" ? "h-64" : "h-44"} bg-[#E9E3D5] flex items-center justify-center`}>
+        <div className={`${item.orientation === "portrait" ? "h-64" : "h-44"} bg-[#E9E3D5] flex items-center justify-center ${item.available ? "" : "grayscale opacity-75"}`}>
           <UtensilsCrossed size={40} className="text-[#A58D6D]" />
+        </div>
+      )}
+
+      {!item.available && (
+        <div className="bg-[#252A24] px-3 py-1 text-center text-xs font-bold tracking-wide text-white">
+          SOLD OUT
         </div>
       )}
 
@@ -105,13 +122,13 @@ export default function CustomerMenu({ cafe, menu }) {
         {(item.bestseller || item.recommended || item.is_new) && (
           <div className="flex flex-wrap gap-2 mb-3">
             {item.bestseller && (
-              <span className="rounded-full bg-[#F2C96D] px-3 py-1 text-xs font-bold text-[#173B30]">Bestseller</span>
+              <ProductBadge type="Bestseller" />
             )}
             {item.recommended && (
-              <span className="rounded-full bg-[#DDEADF] px-3 py-1 text-xs font-bold text-[#173B30]">Recommended</span>
+              <ProductBadge type="Recommended" />
             )}
             {item.is_new && (
-              <span className="rounded-full bg-[#E1F5FE] px-3 py-1 text-xs font-bold text-[#01579B]">New</span>
+              <ProductBadge type="New" />
             )}
           </div>
         )}
@@ -121,7 +138,7 @@ export default function CustomerMenu({ cafe, menu }) {
           <span className="font-bold whitespace-nowrap">₱{Number(item.price).toFixed(2)}</span>
         </div>
 
-        <p className="text-sm text-gray-500 mt-2">{item.description}</p>
+        <FormattedDescription value={item.description} className="text-sm text-gray-500 mt-2" />
 
         {Array.isArray(item.categories) && item.categories.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -133,9 +150,7 @@ export default function CustomerMenu({ cafe, menu }) {
           </div>
         )}
 
-        <p className={`text-xs mt-4 font-medium ${item.available ? "text-green-700" : "text-red-500"}`}>
-          {item.available ? "Available" : "Sold Out"}
-        </p>
+        {item.available && <p className="text-xs mt-4 font-medium text-green-700">Available</p>}
       </div>
     </div>
   );
@@ -143,19 +158,20 @@ export default function CustomerMenu({ cafe, menu }) {
   return (
     <div className="min-h-screen text-[#263B32]" style={{ backgroundColor }}>
       <header className="text-white p-8 text-center" style={{ backgroundColor: primaryColor }}>
-        {cafe.logo_url ? (
-          <img
-            src={normalizeImageUrl(cafe.logo_url)}
-            alt={`${cafe.name} logo`}
-            className="mx-auto mb-3 h-20 w-20 rounded-full object-cover bg-white p-1"
-          />
-        ) : (
-          <Coffee size={36} className="mx-auto mb-3" style={{ color: accentColor }} />
-        )}
-        <h1 className="text-3xl font-bold">{cafe.name}</h1>
-        <p className="text-sm text-gray-300 mt-2">
-          {cafe.description}
-        </p>
+        <StoreLogo url={cafe.logo_url} name={cafe.name} size={logoSize} accentColor={accentColor} shape={cafe.logo_shape} />
+        <h1 className="font-bold" style={{ fontFamily: getFontFamily(storeNameFontFamily), fontSize: `${storeNameFontSize}px`, color: storeNameFontColor }}>
+          <StyledStoreName name={cafe.name} styles={cafe.store_name_styles ?? null} />
+        </h1>
+        <FormattedDescription
+          value={cafe.description}
+          className="mt-2"
+          centered
+          style={{
+            fontFamily: getFontFamily(descriptionFontFamily),
+            fontSize: `${descriptionFontSize}px`,
+            color: cafe.description_font_color || "#D1D5DB",
+          }}
+        />
       </header>
 
       <main className="max-w-5xl mx-auto p-5">
@@ -174,9 +190,9 @@ export default function CustomerMenu({ cafe, menu }) {
             <button
               key={item}
               onClick={() => setCategory(item)}
-              className={`px-5 py-2 rounded-full whitespace-nowrap text-sm`}
+              className={`px-5 py-2 rounded-full whitespace-nowrap text-sm ${category === item ? "font-bold" : ""}`}
               style={category === item
-                ? { backgroundColor: primaryColor, color: "#FFFFFF" }
+                ? { backgroundColor: primaryColor, color: storeNameFontColor }
                 : { backgroundColor: "#FFFFFF", color: "#263B32" }}
             >
               {item}
@@ -184,49 +200,23 @@ export default function CustomerMenu({ cafe, menu }) {
           ))}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-3">
+        <div className="flex gap-2 overflow-x-auto p-1 pb-3">
           {["All", ...(menu.some((item) => item.is_new) ? ["New"] : []), "Bestseller", "Recommended"].map((filter) => (
-            <button
+            <HighlightFilter
               key={filter}
-              type="button"
+              filter={filter}
               onClick={() => setHighlight(filter)}
-              className="px-3 py-1 rounded-full whitespace-nowrap text-xs border transition-all"
-              style={filter === "Bestseller"
-                ? {
-                    backgroundColor: "#F2C96D",
-                    color: "#173B30",
-                    borderColor: highlight === filter ? "#173B30" : "#F2C96D",
-                    boxShadow: highlight === filter ? "0 0 0 2px #173B30 inset" : "none",
-                  }
-                : filter === "Recommended"
-                  ? {
-                      backgroundColor: "#DDEADF",
-                      color: "#173B30",
-                      borderColor: highlight === filter ? "#173B30" : "#DDEADF",
-                      boxShadow: highlight === filter ? "0 0 0 2px #173B30 inset" : "none",
-                    }
-                  : filter === "New"
-                  ? {
-                      backgroundColor: "#E1F5FE",
-                      color: "#01579B",
-                      borderColor: highlight === filter ? "#01579B" : "#E1F5FE",
-                      boxShadow: highlight === filter ? "0 0 0 2px #01579B inset" : "none",
-                    }
-                  : {
-                      backgroundColor: highlight === filter ? primaryColor : "#FFFFFF",
-                      color: highlight === filter ? "#FFFFFF" : "#263B32",
-                      borderColor: highlight === filter ? primaryColor : "#FFFFFF",
-                    }}
-            >
-              {highlight === filter ? "✓ " : ""}{filter}
-            </button>
+              selected={highlight === filter}
+              accentColor={accentColor}
+              activeColor={primaryColor}
+              activeTextColor={storeNameFontColor}
+            />
           ))}
         </div>
 
         <h2 className="text-xl font-bold mb-4" style={{ color: primaryColor }}>
           Our Menu
         </h2>
-
         {category === "All" && !search.trim() ? (
           <div className="space-y-8">
             {groupedMenuSections.map((section) => (
@@ -251,6 +241,15 @@ export default function CustomerMenu({ cafe, menu }) {
           <p className="text-center text-gray-500 py-12">
             No menu items found.
           </p>
+        )}
+        {cafe.allergen_information_enabled && (
+          <section aria-labelledby="allergen-information-heading" className="mt-8 flex gap-3 rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-700 sm:p-5">
+            <Info aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
+            <div className="min-w-0">
+              <h2 id="allergen-information-heading" className="break-words font-semibold">{cafe.allergen_information_title ?? "Allergen Information"}</h2>
+              <p className="mt-1 whitespace-pre-wrap break-words">{cafe.allergen_information}</p>
+            </div>
+          </section>
         )}
       </main>
 

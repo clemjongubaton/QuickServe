@@ -61,7 +61,7 @@ export default function OwnerLogin({ onAuthenticated }) {
         </form>
 
         <p className="text-center text-sm mt-5 text-gray-500">
-          Need an owner account? <a href="mailto:phquickserve@gmail.com?subject=Cafe%20Registration" className="text-[#173B30] font-bold">Contact PH QuickServe</a>
+          Need an owner account? <a href="mailto:phquickserve@gmail.com?subject=Store%20Registration" className="text-[#173B30] font-bold">Contact PH QuickServe</a>
         </p>
 
         <p className="text-center text-xs mt-4 text-gray-400">

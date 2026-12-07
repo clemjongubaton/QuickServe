@@ -11,11 +11,11 @@ export default function NotFound() {
         <p className="text-sm font-bold tracking-widest text-gray-500">404</p>
         <h1 className="mt-2 text-3xl font-bold">Page not found</h1>
         <p className="mt-3 text-sm text-gray-600">
-          The cafe URL may be invalid, inactive, or outside its menu dates.
+          The store URL may be invalid, inactive, or outside its menu dates.
         </p>
 
         <a
-          href="mailto:phquickserve@gmail.com?subject=Invalid%20Cafe%20URL"
+          href="mailto:phquickserve@gmail.com?subject=Invalid%20Store%20URL"
           className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#173B30] px-5 py-3 text-sm font-semibold text-white"
         >
           <Mail size={18} />

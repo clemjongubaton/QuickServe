@@ -67,7 +67,7 @@ Deno.serve(async (request) => {
     const urlConflictMessage = `This ${businessType.replaceAll("_", " ")} URL is already in use for that locale. Choose a different URL.`;
 
     if (!name || name.length > 120 || !slug || !locale) {
-      return respond({ error: "Cafe name, valid cafe URL, and locale are required." }, 400);
+      return respond({ error: "Store name, valid store URL, and locale are required." }, 400);
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 6) {
       return respond({ error: "Enter a valid owner email and a password with at least 6 characters." }, 400);

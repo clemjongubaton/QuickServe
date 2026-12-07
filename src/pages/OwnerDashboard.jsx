@@ -1,8 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, Coffee, LogOut, ArrowUp, ArrowDown, ExternalLink } from "lucide-react";
 import { getThemedCategoryImage, normalizeImageUrl, slugify, updateCafeProfile } from "../data/cafeStore";
 import { useToast } from "../components/Toast";
 import ThemedCategoryImage from "../components/ThemedCategoryImage";
+import StoreLogo from "../components/StoreLogo";
+import ProductBadge from "../components/ProductBadge";
+import FormattedDescription from "../components/FormattedDescription";
+import DescriptionEditor from "../components/DescriptionEditor";
+import HighlightFilter from "../components/HighlightFilter";
+import StyledStoreName from "../components/StyledStoreName";
+import { isStoreNameStyled, rebaseStoreNameStyles, toggleStoreNameStyle, trimStoreNameStyles } from "../data/storeNameStyles";
+import { createStoreMenuUrl } from "../data/storeMenuUrl";
+import StoreQrCode from "../components/StoreQrCode";
+import { DEFAULT_FONT, GOOGLE_FONT_PREFIX, getFontFamily, getGoogleFontName } from "../lib/googleFonts";
+import useGoogleFont from "../lib/useGoogleFont";
 
 const emptyForm = {
   name: "",
@@ -18,6 +29,8 @@ const emptyForm = {
   is_new: false,
   categories: ["Coffee"],
 };
+
+const defaultAllergenInformation = "Please inform our staff if you have any food allergies or dietary restrictions. Some products may contain or come into contact with allergens. Please ask our staff for specific ingredient and allergen information.";
 
 const presetCategoryImages = {
   Coffee: `${import.meta.env.BASE_URL}category-iced-coffee.svg`,
@@ -48,6 +61,50 @@ const presetCategoryImages = {
   Soda: `${import.meta.env.BASE_URL}category-soda.svg`,
 };
 
+function FontSelector({ label, value, onChange, status }) {
+  const googleName = getGoogleFontName(value);
+
+  return (
+    <div className="text-sm font-medium">
+      <label>
+        {label}
+        <select
+          value={googleName === null ? value : GOOGLE_FONT_PREFIX}
+          onChange={(event) => onChange(event.target.value)}
+          className="mt-2 h-12 w-full rounded-lg border bg-white px-3"
+        >
+          <option value={DEFAULT_FONT}>Inter</option>
+          <option value="Arial, sans-serif">Arial</option>
+          <option value="Georgia, serif">Georgia</option>
+          <option value="Trebuchet MS, sans-serif">Trebuchet MS</option>
+          <option value="Courier New, monospace">Courier New</option>
+          <option value={GOOGLE_FONT_PREFIX}>Google Fonts</option>
+        </select>
+      </label>
+      {googleName !== null && (
+        <label className="mt-3 block">
+          Google Font name
+          <input
+            type="text"
+            value={value.slice(GOOGLE_FONT_PREFIX.length)}
+            onChange={(event) => onChange(GOOGLE_FONT_PREFIX + event.target.value)}
+            placeholder="e.g. Roboto"
+            maxLength={100}
+            className="mt-2 h-12 w-full rounded-lg border px-3"
+          />
+          <span className="mt-1 block text-xs text-gray-500">
+            Enter the exact name from{" "}
+            <a href="https://fonts.google.com/" target="_blank" rel="noreferrer" className="underline">Google Fonts</a>.
+          </span>
+          {status === "loading" && <span className="mt-1 block text-xs">Loading font...</span>}
+          {status === "invalid" && <span role="alert" className="mt-1 block text-xs text-red-600">Enter a valid Google Font name.</span>}
+          {status === "error" && <span role="alert" className="mt-1 block text-xs text-red-600">Font could not be loaded. Check its name and your connection.</span>}
+        </label>
+      )}
+    </div>
+  );
+}
+
 export default function OwnerDashboard({
   menu,
   setMenu,
@@ -57,6 +114,8 @@ export default function OwnerDashboard({
 }) {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
+  const storeNameRef = useRef(null);
+  const [nameSelection, setNameSelection] = useState({ start: 0, end: 0 });
   const [theme, setTheme] = useState({
     name: cafe.name || "",
     slug: cafe.slug || "",
@@ -65,6 +124,19 @@ export default function OwnerDashboard({
     accent_color: cafe.accent_color || "#E9C99A",
     background_color: cafe.background_color || "#F7F4ED",
     logo_url: cafe.logo_url || "",
+    store_name_font_family: cafe.store_name_font_family || "Inter, system-ui, sans-serif",
+    store_name_font_size: Number(cafe.store_name_font_size) || 30,
+    store_name_font_color: cafe.store_name_font_color || "#FFFFFF",
+    store_name_styles: cafe.store_name_styles ?? null,
+    description_font_family: cafe.description_font_family || "Inter, system-ui, sans-serif",
+    description_font_size: Number(cafe.description_font_size) || 14,
+    description_font_color: cafe.description_font_color || "#D1D5DB",
+    logo_size: Number(cafe.logo_size) || 80,
+    logo_shape: cafe.logo_shape || "circle",
+    sold_out_display: cafe.sold_out_display || "bottom",
+    allergen_information_enabled: cafe.allergen_information_enabled ?? false,
+    allergen_information_title: cafe.allergen_information_title ?? "Allergen Information",
+    allergen_information: cafe.allergen_information ?? defaultAllergenInformation,
     business_type: cafe.business_type || "cafe",
     locale: cafe.locale || "",
     categories: cafe.categories || ["All", "Coffee", "Non-Coffee", "Pastries"],
@@ -76,6 +148,8 @@ export default function OwnerDashboard({
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [highlightFilter, setHighlightFilter] = useState("All");
   const { showToast } = useToast();
+  const storeNameFontStatus = useGoogleFont(theme.store_name_font_family);
+  const descriptionFontStatus = useGoogleFont(theme.description_font_family);
 
   useEffect(() => {
     setTheme({
@@ -86,6 +160,19 @@ export default function OwnerDashboard({
       accent_color: cafe.accent_color || "#E9C99A",
       background_color: cafe.background_color || "#F7F4ED",
       logo_url: cafe.logo_url || "",
+      store_name_font_family: cafe.store_name_font_family || "Inter, system-ui, sans-serif",
+      store_name_font_size: Number(cafe.store_name_font_size) || 30,
+      store_name_font_color: cafe.store_name_font_color || "#FFFFFF",
+      store_name_styles: cafe.store_name_styles ?? null,
+      description_font_family: cafe.description_font_family || "Inter, system-ui, sans-serif",
+      description_font_size: Number(cafe.description_font_size) || 14,
+      description_font_color: cafe.description_font_color || "#D1D5DB",
+      logo_size: Number(cafe.logo_size) || 80,
+      logo_shape: cafe.logo_shape || "circle",
+      sold_out_display: cafe.sold_out_display || "bottom",
+      allergen_information_enabled: cafe.allergen_information_enabled ?? false,
+      allergen_information_title: cafe.allergen_information_title ?? "Allergen Information",
+      allergen_information: cafe.allergen_information ?? defaultAllergenInformation,
       business_type: cafe.business_type || "cafe",
       locale: cafe.locale || "",
       categories: cafe.categories || ["All", "Coffee", "Non-Coffee", "Pastries"],
@@ -171,7 +258,20 @@ export default function OwnerDashboard({
   const saveTheme = async () => {
     const normalizedSlug = slugify(theme.slug);
     if (!normalizedSlug) {
-      window.alert("Cafe URL cannot be empty.");
+      window.alert("Store URL cannot be empty.");
+      return;
+    }
+    if (theme.allergen_information_enabled && !theme.allergen_information.trim()) {
+      showToast("Enter allergen information or disable it before saving.", "error");
+      return;
+    }
+    if (theme.allergen_information_enabled && !theme.allergen_information_title.trim()) {
+      showToast("Enter an allergen information title or disable it before saving.", "error");
+      return;
+    }
+    if ((theme.store_name_font_family !== (cafe.store_name_font_family || DEFAULT_FONT) && storeNameFontStatus !== "loaded")
+      || (theme.description_font_family !== (cafe.description_font_family || DEFAULT_FONT) && descriptionFontStatus !== "loaded")) {
+      showToast("Check that both Google Fonts have loaded before saving.", "error");
       return;
     }
 
@@ -179,6 +279,7 @@ export default function OwnerDashboard({
       const updatedCafe = await updateCafeProfile(cafe.id, {
         ...theme,
         name: theme.name.trim(),
+        store_name_styles: trimStoreNameStyles(theme.name, theme.store_name_styles),
         slug: normalizedSlug,
         description: theme.description.trim(),
         logo_url: (theme.logo_url || "").trim(),
@@ -186,7 +287,7 @@ export default function OwnerDashboard({
         categories: theme.categories,
       });
       setCafe(updatedCafe);
-      showToast(activeTab === "categories" ? "Categories saved." : "Cafe profile saved.");
+      showToast(activeTab === "categories" ? "Categories saved." : "Store profile saved.");
     } catch (error) {
       showToast(error.message || "Unable to save. Please try again.", "error");
     }
@@ -304,15 +405,13 @@ export default function OwnerDashboard({
       : "";
   };
 
-  const openSavedCafe = () => {
-    const locale = slugify(cafe.locale);
-    const slug = slugify(cafe.slug);
-
-    if (!locale || !slug) return;
-
-    const baseUrl = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, "");
-    window.open(`${baseUrl}/${slugify(cafe.business_type || "cafe")}/${locale}/${slug}`, "_blank", "noopener,noreferrer");
-  };
+  const savedStoreUrl = createStoreMenuUrl(
+    window.location.origin,
+    import.meta.env.BASE_URL,
+    slugify(cafe.business_type || "cafe"),
+    slugify(cafe.locale || ""),
+    slugify(cafe.slug || ""),
+  );
 
   const highlightFilters = [
     "All",
@@ -333,36 +432,31 @@ export default function OwnerDashboard({
   const businessLabel = businessTypeLabels[theme.business_type] || businessTypeLabels[cafe.business_type] || "Business";
 
   return (
-    <div className="min-h-screen text-[#263B32]" style={{ backgroundColor: cafe.background_color || "#F7F4ED" }}>
-      <header className="text-white p-6" style={{ backgroundColor: cafe.primary_color || "#173B30" }}>
-        <div className="max-w-5xl mx-auto">
-          <div className="flex items-center gap-2">
+    <div className="min-h-screen bg-[#F7F4ED] text-[#263B32]">
+      <header className="bg-[#173B30] p-6 text-white">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
             <ThemedCategoryImage
               src={`${import.meta.env.BASE_URL}ph-quickserve-qs-monogram.svg`}
-              alt="PH QuickServe"
-              theme={{
-                primary: cafe.primary_color || "#173B30",
-                background: cafe.background_color || "#F7F4ED",
-              }}
-              className="h-10 w-10 rounded-lg object-contain p-1"
-              style={{ backgroundColor: cafe.primary_color || "#173B30" }}
+              alt=""
+              theme={{ primary: "#173B30", background: "#FFFFFF" }}
+              className="h-10 w-10 shrink-0 rounded-lg bg-[#173B30] object-contain p-1"
             />
-            <h1 className="text-2xl font-bold">PH QuickServe</h1>
+            <div>
+              <h1 className="text-2xl font-bold">PH QuickServe</h1>
+              <p className="text-sm text-gray-300">Store Owner Dashboard</p>
+            </div>
           </div>
 
-          <div className="flex items-end justify-between mt-2">
-            <p className="text-sm text-gray-300">Cafe Owner Dashboard</p>
-
-            {onLogout && (
-              <button
-                type="button"
-                onClick={onLogout}
-                className="flex items-center gap-2 text-sm text-[#E9C99A]"
-              >
-                <LogOut size={16} /> Logout
-              </button>
-            )}
-          </div>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex shrink-0 items-center gap-2 text-sm text-[#E9C99A]"
+            >
+              <LogOut size={16} /> Logout
+            </button>
+          )}
         </div>
       </header>
 
@@ -452,12 +546,12 @@ export default function OwnerDashboard({
                 className="border rounded-lg p-3 w-full"
               />
 
-              <textarea
-                name="description"
-                placeholder="Product description"
+              <DescriptionEditor
+                id="product-description"
+                label="Product description"
                 value={form.description}
-                onChange={updateField}
-                className="border rounded-lg p-3 w-full sm:col-span-2"
+                onChange={(description) => setForm((current) => ({ ...current, description }))}
+                className="sm:col-span-2"
               />
 
               <select
@@ -490,12 +584,12 @@ export default function OwnerDashboard({
 
               <label className="flex items-center gap-2">
                 <input type="checkbox" name="bestseller" checked={form.bestseller} onChange={updateField} />
-                Bestseller
+                Best Seller
               </label>
 
               <label className="flex items-center gap-2">
                 <input type="checkbox" name="recommended" checked={form.recommended} onChange={updateField} />
-                Recommended
+                Must Try!
               </label>
 
               <label className="flex items-center gap-2">
@@ -529,115 +623,306 @@ export default function OwnerDashboard({
           </form>
         ) : activeTab === "profile" ? (
           <section className="bg-white rounded-2xl p-5 shadow-sm mb-8">
-            <h3 className="font-bold text-lg mb-4">Cafe Details & Appearance</h3>
+            <h3 className="font-bold text-lg mb-4">Store Details & Appearance</h3>
             <div className="grid sm:grid-cols-2 gap-4">
-              <label className="text-sm font-medium">
-                Cafe name
-                <input type="text" value={theme.name} onChange={(event) => setTheme({ ...theme, name: event.target.value })} className="mt-2 h-12 w-full rounded-lg border px-3" />
-              </label>
-              <label className="text-sm font-medium">
-                Cafe URL
-                <div className="mt-2 flex h-12 items-center rounded-lg border overflow-hidden">
-                  <span className="px-3 text-gray-400">/{slugify(theme.business_type || "cafe")}/{theme.locale}/</span>
-                  <input type="text" value={theme.slug} onChange={(event) => setTheme({ ...theme, slug: slugify(event.target.value) })} className="h-full flex-1 px-3 outline-none" />
-                  <button
-                    type="button"
-                    onClick={openSavedCafe}
-                    disabled={!cafe.slug || !cafe.locale}
-                    className="h-full border-l px-3 text-[#173B30] disabled:cursor-default disabled:opacity-40"
-                    title="Open saved cafe menu in new tab"
-                  >
-                    <ExternalLink size={18} />
-                  </button>
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">Store name</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label htmlFor="store-name" className="text-sm font-medium">Store name</label>
+                    <input
+                      id="store-name"
+                      ref={storeNameRef}
+                      type="text"
+                      value={theme.name}
+                      onChange={(event) => {
+                        const name = event.target.value;
+                        setTheme((current) => ({ ...current, name, store_name_styles: rebaseStoreNameStyles(current.name, name, current.store_name_styles) }));
+                      }}
+                      onSelect={(event) => setNameSelection({ start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd })}
+                      className="mt-2 h-12 w-full rounded-lg border px-3"
+                    />
+                    <div className="mt-2 flex gap-2">
+                      {["bold", "italic"].map((style) => (
+                        <button
+                          key={style}
+                          type="button"
+                          disabled={nameSelection.start === nameSelection.end}
+                          aria-pressed={isStoreNameStyled(theme.name, theme.store_name_styles, nameSelection.start, nameSelection.end, style)}
+                          onClick={() => {
+                            const { selectionStart: start, selectionEnd: end } = storeNameRef.current;
+                            setTheme((current) => ({ ...current, store_name_styles: toggleStoreNameStyle(current.name, current.store_name_styles, start, end, style) }));
+                            storeNameRef.current.focus();
+                            storeNameRef.current.setSelectionRange(start, end);
+                          }}
+                          className={`rounded border px-3 py-1 text-sm disabled:opacity-40 aria-pressed:bg-[#173B30] aria-pressed:text-white ${style === "bold" ? "font-bold" : "italic"}`}
+                        >
+                          {style === "bold" ? "Bold" : "Italic"}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1 text-xs text-gray-500">Select part of the store name to toggle bold or italic.</p>
+                  </div>
+                  <label className="text-sm font-medium">
+                    Store name size: {theme.store_name_font_size}px
+                    <input
+                      type="range"
+                      min="20"
+                      max="64"
+                      value={theme.store_name_font_size}
+                      onChange={(event) => setTheme({ ...theme, store_name_font_size: Number(event.target.value) })}
+                      className="mt-3 block w-full accent-[#173B30]"
+                    />
+                  </label>
+                  <FontSelector
+                    label="Store name font"
+                    value={theme.store_name_font_family}
+                    onChange={(value) => setTheme({ ...theme, store_name_font_family: value })}
+                    status={storeNameFontStatus}
+                  />
+                  <label className="text-sm font-medium">
+                    Store name font color
+                    <span className="mt-2 flex items-center gap-3">
+                      <input type="color" value={theme.store_name_font_color} onChange={(event) => setTheme({ ...theme, store_name_font_color: event.target.value.toUpperCase() })} className="h-12 w-16 rounded-lg border" />
+                      <span className="font-mono">{theme.store_name_font_color}</span>
+                    </span>
+                  </label>
                 </div>
-              </label>
+              </fieldset>
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">Business details</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="text-sm font-medium">
+                    Business type
+                    <select value={theme.business_type} onChange={(event) => setTheme({ ...theme, business_type: event.target.value })} className="mt-2 h-12 w-full rounded-lg border bg-white px-3">
+                      <option value="cafe">Cafe</option>
+                      <option value="restaurant">Restaurant</option>
+                      <option value="bar">Bar</option>
+                      <option value="bar_and_restaurant">Bar and Restaurant</option>
+                      <option value="cafe_and_bar">Cafe and Bar</option>
+                      <option value="bar_and_cafe">Bar and Cafe</option>
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium">
+                    Locale
+                    <input type="text" value={theme.locale} onChange={(event) => setTheme({ ...theme, locale: slugify(event.target.value) })} className="mt-2 h-12 w-full rounded-lg border px-3" />
+                  </label>
+                  <label className="text-sm font-medium sm:col-span-2">
+                    Store URL
+                    <div className="mt-2 flex h-12 items-center rounded-lg border overflow-hidden">
+                      <span className="px-3 text-gray-400">/{slugify(theme.business_type || "cafe")}/{theme.locale}/</span>
+                      <input type="text" value={theme.slug} onChange={(event) => setTheme({ ...theme, slug: event.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-/, "") })} className="h-full flex-1 px-3 outline-none" />
+                      <button
+                        type="button"
+                        onClick={() => window.open(savedStoreUrl, "_blank", "noopener,noreferrer")}
+                        disabled={!savedStoreUrl}
+                        className="h-full border-l px-3 text-[#173B30] disabled:cursor-default disabled:opacity-40"
+                        title="Open saved store menu in new tab"
+                      >
+                        <ExternalLink size={18} />
+                      </button>
+                    </div>
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">Colors</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="text-sm font-medium">
+                    Primary color
+                    <span className="mt-1 block text-xs font-normal text-gray-500">Used for the menu header, selected categories, and section headings.</span>
+                    <div className="mt-2 flex gap-2">
+                      <input type="color" value={theme.primary_color} onChange={(event) => setTheme({ ...theme, primary_color: event.target.value.toUpperCase() })} className="h-12 w-16 rounded-lg border cursor-pointer" />
+                      <input
+                        type="text"
+                        value={theme.primary_color}
+                        maxLength={7}
+                        onChange={(event) => {
+                          const value = event.target.value.toUpperCase();
+                          if (/^#[0-9A-F]{0,6}$/.test(value)) setTheme({ ...theme, primary_color: value });
+                        }}
+                        onBlur={() => {
+                          if (!/^#[0-9A-F]{6}$/.test(theme.primary_color)) setTheme({ ...theme, primary_color: cafe.primary_color || "#173B30" });
+                        }}
+                        className="h-12 flex-1 rounded-lg border px-3 font-mono"
+                        placeholder="#173B30"
+                      />
+                    </div>
+                  </label>
+                  <label className="text-sm font-medium">
+                    Accent color
+                    <span className="mt-1 block text-xs font-normal text-gray-500">Used for the default logo icon and some themed illustrations.</span>
+                    <div className="mt-2 flex gap-2">
+                      <input type="color" value={theme.accent_color} onChange={(event) => setTheme({ ...theme, accent_color: event.target.value.toUpperCase() })} className="h-12 w-16 rounded-lg border cursor-pointer" />
+                      <input
+                        type="text"
+                        value={theme.accent_color}
+                        maxLength={7}
+                        onChange={(event) => {
+                          const value = event.target.value.toUpperCase();
+                          if (/^#[0-9A-F]{0,6}$/.test(value)) setTheme({ ...theme, accent_color: value });
+                        }}
+                        onBlur={() => {
+                          if (!/^#[0-9A-F]{6}$/.test(theme.accent_color)) setTheme({ ...theme, accent_color: cafe.accent_color || "#E9C99A" });
+                        }}
+                        className="h-12 flex-1 rounded-lg border px-3 font-mono"
+                        placeholder="#E9C99A"
+                      />
+                    </div>
+                  </label>
+                  <label className="text-sm font-medium">
+                    Background color
+                    <span className="mt-1 block text-xs font-normal text-gray-500">Used for the page background and some themed illustrations.</span>
+                    <div className="mt-2 flex gap-2">
+                      <input type="color" value={theme.background_color} onChange={(event) => setTheme({ ...theme, background_color: event.target.value.toUpperCase() })} className="h-12 w-16 rounded-lg border cursor-pointer" />
+                      <input
+                        type="text"
+                        value={theme.background_color}
+                        maxLength={7}
+                        onChange={(event) => {
+                          const value = event.target.value.toUpperCase();
+                          if (/^#[0-9A-F]{0,6}$/.test(value)) setTheme({ ...theme, background_color: value });
+                        }}
+                        onBlur={() => {
+                          if (!/^#[0-9A-F]{6}$/.test(theme.background_color)) setTheme({ ...theme, background_color: cafe.background_color || "#F7F4ED" });
+                        }}
+                        className="h-12 flex-1 rounded-lg border px-3 font-mono"
+                        placeholder="#F7F4ED"
+                      />
+                    </div>
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">Store description</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DescriptionEditor
+                    id="cafe-description"
+                    label="Description"
+                    value={theme.description}
+                    onChange={(description) => setTheme((current) => ({ ...current, description }))}
+                    className="sm:col-span-2"
+                  />
+                  <label className="text-sm font-medium">
+                    Description size: {theme.description_font_size}px
+                    <input
+                      type="range"
+                      min="12"
+                      max="32"
+                      value={theme.description_font_size}
+                      onChange={(event) => setTheme({ ...theme, description_font_size: Number(event.target.value) })}
+                      className="mt-3 block w-full accent-[#173B30]"
+                    />
+                  </label>
+                  <FontSelector
+                    label="Description font"
+                    value={theme.description_font_family}
+                    onChange={(value) => setTheme({ ...theme, description_font_family: value })}
+                    status={descriptionFontStatus}
+                  />
+                  <label className="text-sm font-medium">
+                    Description font color
+                    <span className="mt-2 flex items-center gap-3">
+                      <input type="color" value={theme.description_font_color} onChange={(event) => setTheme({ ...theme, description_font_color: event.target.value.toUpperCase() })} className="h-12 w-16 rounded-lg border" />
+                      <span className="font-mono">{theme.description_font_color}</span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">Store logo</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="text-sm font-medium sm:col-span-2">
+                    Logo URL
+                    <input type="url" value={theme.logo_url} onChange={(event) => setTheme({ ...theme, logo_url: event.target.value })} placeholder="https://example.com/logo.png" className="mt-2 h-12 w-full rounded-lg border px-3" />
+                  </label>
+                  <label className="text-sm font-medium">
+                    Logo size: {theme.logo_size}px
+                    <input
+                      type="range"
+                      min="40"
+                      max="250"
+                      value={theme.logo_size}
+                      onChange={(event) => setTheme({ ...theme, logo_size: Number(event.target.value) })}
+                      className="mt-3 block w-full accent-[#173B30]"
+                    />
+                  </label>
+                  <label className="text-sm font-medium">
+                    Logo shape
+                    <select
+                      value={theme.logo_shape}
+                      onChange={(event) => setTheme({ ...theme, logo_shape: event.target.value })}
+                      className="mt-2 h-12 w-full rounded-lg border bg-white px-3"
+                    >
+                      <option value="circle">Circle</option>
+                      <option value="circle_fit">Circle fit (may crop)</option>
+                      <option value="rounded">Rounded square</option>
+                      <option value="rounded_fit">Rounded square fit (may crop)</option>
+                      <option value="original">Original shape</option>
+                      <option value="fit">Square fit (may crop)</option>
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">Allergen Information</legend>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={theme.allergen_information_enabled}
+                    onChange={(event) => setTheme({ ...theme, allergen_information_enabled: event.target.checked })}
+                    className="accent-[#173B30]"
+                  />
+                  Enable allergen information on the customer menu
+                </label>
+                <label className="mt-3 block text-sm font-medium">
+                  Title
+                  <input
+                    type="text"
+                    value={theme.allergen_information_title}
+                    onChange={(event) => setTheme({ ...theme, allergen_information_title: event.target.value })}
+                    className="mt-2 block h-12 w-full rounded-lg border px-3 font-normal"
+                  />
+                </label>
+                <label className="mt-3 block text-sm font-medium">
+                  Disclaimer
+                  <textarea
+                    value={theme.allergen_information}
+                    onChange={(event) => setTheme({ ...theme, allergen_information: event.target.value })}
+                    rows={4}
+                    className="mt-2 block w-full rounded-lg border p-3 font-normal"
+                  />
+                </label>
+              </fieldset>
               <label className="text-sm font-medium sm:col-span-2">
-                Cafe description
-                <textarea value={theme.description} onChange={(event) => setTheme({ ...theme, description: event.target.value })} className="mt-2 min-h-20 w-full rounded-lg border p-3" />
-              </label>
-              <label className="text-sm font-medium">
-                Primary color
-                <div className="mt-2 flex gap-2">
-                  <input type="color" value={theme.primary_color} onChange={(event) => setTheme({ ...theme, primary_color: event.target.value.toUpperCase() })} className="h-12 w-16 rounded-lg border cursor-pointer" />
-                  <input
-                    type="text"
-                    value={theme.primary_color}
-                    maxLength={7}
-                    onChange={(event) => {
-                      const value = event.target.value.toUpperCase();
-                      if (/^#[0-9A-F]{0,6}$/.test(value)) setTheme({ ...theme, primary_color: value });
-                    }}
-                    onBlur={() => {
-                      if (!/^#[0-9A-F]{6}$/.test(theme.primary_color)) setTheme({ ...theme, primary_color: cafe.primary_color || "#173B30" });
-                    }}
-                    className="h-12 flex-1 rounded-lg border px-3 font-mono"
-                    placeholder="#173B30"
-                  />
-                </div>
-              </label>
-              <label className="text-sm font-medium">
-                Accent color
-                <div className="mt-2 flex gap-2">
-                  <input type="color" value={theme.accent_color} onChange={(event) => setTheme({ ...theme, accent_color: event.target.value.toUpperCase() })} className="h-12 w-16 rounded-lg border cursor-pointer" />
-                  <input
-                    type="text"
-                    value={theme.accent_color}
-                    maxLength={7}
-                    onChange={(event) => {
-                      const value = event.target.value.toUpperCase();
-                      if (/^#[0-9A-F]{0,6}$/.test(value)) setTheme({ ...theme, accent_color: value });
-                    }}
-                    onBlur={() => {
-                      if (!/^#[0-9A-F]{6}$/.test(theme.accent_color)) setTheme({ ...theme, accent_color: cafe.accent_color || "#E9C99A" });
-                    }}
-                    className="h-12 flex-1 rounded-lg border px-3 font-mono"
-                    placeholder="#E9C99A"
-                  />
-                </div>
-              </label>
-              <label className="text-sm font-medium">
-                Background color
-                <div className="mt-2 flex gap-2">
-                  <input type="color" value={theme.background_color} onChange={(event) => setTheme({ ...theme, background_color: event.target.value.toUpperCase() })} className="h-12 w-16 rounded-lg border cursor-pointer" />
-                  <input
-                    type="text"
-                    value={theme.background_color}
-                    maxLength={7}
-                    onChange={(event) => {
-                      const value = event.target.value.toUpperCase();
-                      if (/^#[0-9A-F]{0,6}$/.test(value)) setTheme({ ...theme, background_color: value });
-                    }}
-                    onBlur={() => {
-                      if (!/^#[0-9A-F]{6}$/.test(theme.background_color)) setTheme({ ...theme, background_color: cafe.background_color || "#F7F4ED" });
-                    }}
-                    className="h-12 flex-1 rounded-lg border px-3 font-mono"
-                    placeholder="#F7F4ED"
-                  />
-                </div>
-              </label>
-              <label className="text-sm font-medium">
-                Business type
-                <select value={theme.business_type} onChange={(event) => setTheme({ ...theme, business_type: event.target.value })} className="mt-2 h-12 w-full rounded-lg border bg-white px-3">
-                  <option value="cafe">Cafe</option>
-                  <option value="restaurant">Restaurant</option>
-                  <option value="bar">Bar</option>
-                  <option value="bar_and_restaurant">Bar and Restaurant</option>
-                  <option value="cafe_and_bar">Cafe and Bar</option>
-                  <option value="bar_and_cafe">Bar and Cafe</option>
+                Sold-out Product Display
+                <select
+                  value={theme.sold_out_display}
+                  onChange={(event) => setTheme({ ...theme, sold_out_display: event.target.value })}
+                  className="mt-2 h-12 w-full rounded-lg border bg-white px-3"
+                >
+                  <option value="bottom">Move to the Bottom</option>
+                  <option value="original">Keep Original Order</option>
                 </select>
+                <span className="mt-1 block text-xs font-normal text-gray-500">Controls the customer menu without changing your saved product order.</span>
               </label>
-              <label className="text-sm font-medium">
-                Locale
-                <input type="text" value={theme.locale} onChange={(event) => setTheme({ ...theme, locale: slugify(event.target.value) })} className="mt-2 h-12 w-full rounded-lg border px-3" />
-              </label>
-              <label className="text-sm font-medium sm:col-span-2">
-                Cafe logo URL
-                <input type="url" value={theme.logo_url} onChange={(event) => setTheme({ ...theme, logo_url: event.target.value })} placeholder="https://example.com/logo.png" className="mt-2 h-12 w-full rounded-lg border px-3" />
-              </label>
+            </div>
+            <div className="mt-5 rounded-xl p-5 text-center text-white" style={{ backgroundColor: theme.primary_color }}>
+              <StoreLogo url={theme.logo_url} name={theme.name || "Store"} size={theme.logo_size} accentColor={theme.accent_color} shape={theme.logo_shape} />
+              <p className="font-bold" style={{ fontFamily: getFontFamily(theme.store_name_font_family), fontSize: `${theme.store_name_font_size}px`, color: theme.store_name_font_color }}>
+                <StyledStoreName name={theme.name || "Store name"} styles={theme.name ? theme.store_name_styles : null} />
+              </p>
+              <FormattedDescription
+                value={theme.description || "Store description"}
+                className="mt-2"
+                centered
+                style={{ fontFamily: getFontFamily(theme.description_font_family), fontSize: `${theme.description_font_size}px`, color: theme.description_font_color }}
+              />
             </div>
             <button type="button" onClick={saveTheme} className="mt-5 bg-[#173B30] text-white px-6 py-3 rounded-lg">
               Save Details & Appearance
             </button>
+            <StoreQrCode url={savedStoreUrl} slug={slugify(cafe.slug || "")} />
           </section>
         ) : activeTab === "categories" ? (
           <section className="bg-white rounded-2xl p-5 shadow-sm mb-8">
@@ -763,42 +1048,16 @@ export default function OwnerDashboard({
               </select>
             </div>
 
-            <div className="mb-4 flex flex-wrap gap-2">
+            <div className="mb-4 flex flex-wrap gap-2 p-1">
               {highlightFilters.map((filter) => (
-                <button
+                <HighlightFilter
                   key={filter}
-                  type="button"
+                  filter={filter}
                   onClick={() => setHighlightFilter(filter)}
-                  className={`rounded-full border px-3 py-1 text-xs transition-all`}
-                  style={filter === "Bestseller"
-                    ? {
-                        backgroundColor: "#F2C96D",
-                        color: "#173B30",
-                        borderColor: highlightFilter === filter ? "#173B30" : "#F2C96D",
-                        boxShadow: highlightFilter === filter ? "0 0 0 2px #173B30 inset" : "none",
-                      }
-                    : filter === "Recommended"
-                      ? {
-                          backgroundColor: "#DDEADF",
-                          color: "#173B30",
-                          borderColor: highlightFilter === filter ? "#173B30" : "#DDEADF",
-                          boxShadow: highlightFilter === filter ? "0 0 0 2px #173B30 inset" : "none",
-                        }
-                        : filter === "New"
-                          ? {
-                              backgroundColor: "#E1F5FE",
-                              color: "#01579B",
-                              borderColor: highlightFilter === filter ? "#01579B" : "#E1F5FE",
-                              boxShadow: highlightFilter === filter ? "0 0 0 2px #01579B inset" : "none",
-                            }
-                          : {
-                              backgroundColor: highlightFilter === filter ? "#173B30" : "#FFFFFF",
-                              color: highlightFilter === filter ? "#FFFFFF" : "#263B32",
-                              borderColor: highlightFilter === filter ? "#173B30" : "#D1D5DB",
-                            }}
-                >
-                  {highlightFilter === filter ? "✓ " : ""}{filter}
-                </button>
+                  selected={highlightFilter === filter}
+                  accentColor="#E9C99A"
+                  activeColor="#173B30"
+                />
               ))}
             </div>
 
@@ -836,9 +1095,9 @@ export default function OwnerDashboard({
                       <div className="flex-1 min-w-0">
                         <h4 className="font-bold">
                           {item.name}
-                          {item.bestseller && <span className="ml-2 rounded-full bg-[#F2C96D] px-2 py-0.5 text-[10px]">Bestseller</span>}
-                          {item.recommended && <span className="ml-1 rounded-full bg-[#DDEADF] px-2 py-0.5 text-[10px]">Recommended</span>}
-                          {item.is_new && <span className="ml-1 rounded-full bg-[#E1F5FE] px-2 py-0.5 text-[10px]">New</span>}
+                          {item.bestseller && <ProductBadge type="Bestseller" className="ml-2" />}
+                          {item.recommended && <ProductBadge type="Recommended" className="ml-2" />}
+                          {item.is_new && <ProductBadge type="New" className="ml-2" />}
                         </h4>
                         <p className="text-xs text-gray-500">
                           {(Array.isArray(item.categories) && item.categories.length

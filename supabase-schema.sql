@@ -12,6 +12,9 @@ create table if not exists public.cafes (
   accent_color text not null default '#E9C99A',
   background_color text not null default '#F7F4ED',
   logo_url text not null default '',
+  allergen_information_enabled boolean not null default false,
+  allergen_information_title text not null default 'Allergen Information',
+  allergen_information text not null default 'Please inform our staff if you have any food allergies or dietary restrictions. Some products may contain or come into contact with allergens. Please ask our staff for specific ingredient and allergen information.',
   business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe')),
   locale text not null default '',
   is_active boolean not null default true,
@@ -67,6 +70,52 @@ alter table public.cafes
 
 alter table public.cafes
   add column if not exists logo_url text not null default '';
+
+alter table public.cafes
+  add column if not exists allergen_information_enabled boolean not null default false;
+
+alter table public.cafes
+  add column if not exists allergen_information_title text not null default 'Allergen Information';
+
+alter table public.cafes
+  add column if not exists allergen_information text not null default 'Please inform our staff if you have any food allergies or dietary restrictions. Some products may contain or come into contact with allergens. Please ask our staff for specific ingredient and allergen information.';
+
+alter table public.cafes
+  add column if not exists store_name_font_family text not null default 'Inter, system-ui, sans-serif';
+
+alter table public.cafes
+  add column if not exists store_name_font_size integer not null default 30;
+
+alter table public.cafes
+  add column if not exists store_name_font_color text not null default '#FFFFFF';
+
+alter table public.cafes
+  add column if not exists store_name_styles jsonb;
+
+alter table public.cafes
+  add column if not exists description_font_family text not null default 'Inter, system-ui, sans-serif';
+
+alter table public.cafes
+  add column if not exists description_font_size integer not null default 14;
+
+alter table public.cafes
+  add column if not exists description_font_color text not null default '#D1D5DB';
+
+alter table public.cafes
+  add column if not exists logo_size integer not null default 80;
+
+alter table public.cafes
+  add column if not exists sold_out_display text not null default 'bottom'
+  check (sold_out_display in ('bottom', 'original'));
+
+alter table public.cafes
+  add column if not exists logo_shape text not null default 'circle';
+
+alter table public.cafes
+  drop constraint if exists cafes_logo_shape_check;
+
+alter table public.cafes
+  add constraint cafes_logo_shape_check check (logo_shape in ('circle', 'rounded', 'original', 'fit', 'circle_fit', 'rounded_fit'));
 
 alter table public.cafes
   add column if not exists business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe'));
@@ -188,7 +237,7 @@ begin
   where id = p_cafe_id;
 
   if not found then
-    raise exception 'Cafe not found.';
+    raise exception 'Store not found.';
   end if;
 end;
 $$;
@@ -207,12 +256,12 @@ begin
       if new.is_active is distinct from true
         or new.menu_starts_on is not null
         or new.menu_ends_on is not null then
-        raise exception 'Only an admin can set cafe access settings.' using errcode = '42501';
+        raise exception 'Only an admin can set store access settings.' using errcode = '42501';
       end if;
     elsif new.is_active is distinct from old.is_active
       or new.menu_starts_on is distinct from old.menu_starts_on
       or new.menu_ends_on is distinct from old.menu_ends_on then
-      raise exception 'Only an admin can change cafe access settings.' using errcode = '42501';
+      raise exception 'Only an admin can change store access settings.' using errcode = '42501';
     end if;
   end if;
 

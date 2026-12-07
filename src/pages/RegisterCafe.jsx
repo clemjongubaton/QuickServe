@@ -102,7 +102,7 @@ export default function RegisterCafe() {
           </div>
           <div>
             <h1 className="text-2xl font-bold">Register Store</h1>
-            <p className="text-sm text-gray-500">Create an owner login and cafe profile</p>
+            <p className="text-sm text-gray-500">Create an owner login and store profile</p>
           </div>
         </div>
 
@@ -110,12 +110,12 @@ export default function RegisterCafe() {
 
         <form onSubmit={submit} className="space-y-4">
           <label className="block text-sm font-medium">
-            Cafe name
+            Store name
             <input required name="name" value={form.name} onChange={updateField} className="mt-1 border rounded-lg p-3 w-full" />
           </label>
 
           <label className="block text-sm font-medium">
-            Cafe URL
+            Store URL
             <div className="mt-1 flex items-center border rounded-lg overflow-hidden">
               <span className="px-3 text-gray-400 text-sm">/{slugify(form.business_type)}/{slugify(form.locale)}/</span>
               <input required name="slug" value={form.slug} onChange={updateField} className="p-3 flex-1 outline-none" />
@@ -138,7 +138,7 @@ export default function RegisterCafe() {
           </label>
 
           <label className="block text-sm font-medium">
-            Cafe logo URL
+            Store logo URL
             <input name="logo_url" type="url" placeholder="https://example.com/logo.png" value={form.logo_url} onChange={updateField} className="mt-1 border rounded-lg p-3 w-full" />
           </label>
 
