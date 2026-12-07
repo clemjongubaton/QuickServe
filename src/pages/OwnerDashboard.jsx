@@ -112,7 +112,10 @@ export default function OwnerDashboard({
   setCafe,
   onLogout,
 }) {
-  const [form, setForm] = useState(emptyForm);
+  const firstCategory = (cafe.categories || []).find((name) => name !== "All");
+  const defaultCategoryFields = firstCategory ? { category: firstCategory, categories: [firstCategory] } : {};
+
+  const [form, setForm] = useState({ ...emptyForm, ...defaultCategoryFields });
   const [editingId, setEditingId] = useState(null);
   const storeNameRef = useRef(null);
   const [nameSelection, setNameSelection] = useState({ start: 0, end: 0 });
@@ -216,7 +219,7 @@ export default function OwnerDashboard({
       ]);
     }
 
-    setForm({ ...emptyForm });
+    setForm({ ...emptyForm, ...defaultCategoryFields });
     setEditingId(null);
     showToast(editingId !== null ? "Menu item updated." : "Menu item saved.");
   };
@@ -611,7 +614,7 @@ export default function OwnerDashboard({
                 <button
                   type="button"
                   onClick={() => {
-                    setForm(emptyForm);
+                    setForm({ ...emptyForm, ...defaultCategoryFields });
                     setEditingId(null);
                   }}
                   className="bg-gray-200 px-5 rounded-lg"

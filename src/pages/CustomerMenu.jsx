@@ -62,16 +62,20 @@ export default function CustomerMenu({ cafe, menu }) {
     ? highlightedMenu
     : baseFilteredMenu;
 
-  const groupedMenuSections = (cafe.categories || ["All"])
-    .filter((category) => category !== "All" && category !== "New" && category !== "What's New")
+  const sectionNames = (cafe.categories || ["All"])
+    .filter((category) => category !== "All" && category !== "New" && category !== "What's New");
+
+  const groupedMenuSections = [...sectionNames, "Other"]
     .map((sectionCategory) => ({
       name: sectionCategory,
       items: filteredMenu.filter((item) => {
         const itemCategories = Array.isArray(item.categories)
           ? item.categories
           : (item.category ? [item.category] : []);
-        const primaryCategory = item.category || itemCategories[0];
-        return primaryCategory === sectionCategory;
+        const primaryCategory = itemCategories.find((name) => sectionNames.includes(name)) || itemCategories[0];
+        return sectionCategory === "Other"
+          ? !sectionNames.includes(primaryCategory)
+          : primaryCategory === sectionCategory;
       }),
     }))
     .filter((section) => section.items.length > 0);
@@ -83,7 +87,7 @@ export default function CustomerMenu({ cafe, menu }) {
       ? item.categories
       : (item.category ? [item.category] : []);
 
-    const fallbackCategory = item.category || itemCategories[0];
+    const fallbackCategory = itemCategories.find((name) => cafe.category_images?.[name]) || item.category || itemCategories[0];
     const categoryImage = cafe.category_images?.[fallbackCategory];
     return categoryImage
       ? getThemedCategoryImage(fallbackCategory, categoryImage, {
