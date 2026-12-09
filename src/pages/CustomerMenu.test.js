@@ -48,3 +48,23 @@ test("renders portrait and landscape images and the no-image placeholder consist
   assert.match(image({ src: "/category.svg", hasItemImage: false, orientation: "portrait" }), /object-scale-down[^"]*h-64/);
   assert.match(image({ src: "", orientation: "landscape" }), /h-44[^"]*bg-\[#E9E3D5\]/);
 });
+
+test("shows variant prices without ordering and requires a selection when ordering is enabled", () => {
+  const cafe = { name: "Test Store", categories: ["All", "Food"] };
+  const menu = [{
+    id: "1", name: "Sisig", category: "Food", categories: ["Food"], price: 100, available: true,
+    variants: [{ id: "family", name: "Family (12–15 pax)", price: 100 }, { id: "barkada", name: "Barkada", price: 200.5 }],
+  }];
+  const html = renderToStaticMarkup(createElement(CustomerMenu, { cafe, menu }));
+  assert.match(html, /Family \(12–15 pax\)/);
+  assert.match(html, /Barkada/);
+  assert.match(html, /₱200\.50/);
+  assert.doesNotMatch(html, /Choose a variant/);
+
+  const orderHtml = renderToStaticMarkup(createElement(CustomerMenu, {
+    cafe: { ...cafe, messenger_order_enabled: true, messenger_page_url: "https://m.me/store" }, menu,
+  }));
+  assert.match(orderHtml, /Choose a variant/);
+  assert.match(orderHtml, /<option value="" selected="">Select a variant<\/option>/);
+  assert.match(orderHtml, /<button[^>]*disabled=""[^>]*>Add to order<\/button>/);
+});

@@ -18,6 +18,7 @@ import { createStoreMenuUrl } from "../data/storeMenuUrl";
 import { getMessengerPageUrl } from "../data/messengerOrder";
 import { getMissingImagesForSave, getMenuItemCategoryImage } from "../data/categoryImages";
 import { moveMenuItem, sortCustomerMenu } from "../data/menuOrder";
+import { getItemVariants, nextVariantId, normalizeVariants } from "../data/menuVariants";
 import StoreQrCode from "../components/StoreQrCode";
 import { DEFAULT_FONT, GOOGLE_FONT_PREFIX, getFontFamily, getGoogleFontName } from "../lib/googleFonts";
 import useGoogleFont from "../lib/useGoogleFont";
@@ -27,6 +28,7 @@ const emptyForm = {
   category: "Coffee",
   description: "",
   price: "",
+  variants: [],
   image: "",
   orientation: "portrait",
   sort_order: 0,
@@ -238,10 +240,18 @@ export default function OwnerDashboard({
       return;
     }
 
+    const result = normalizeVariants(form.variants);
+    if (result.error) {
+      showToast(result.error, "error");
+      return;
+    }
+    const variants = result.variants;
+    const price = variants.length ? Math.min(...variants.map((variant) => variant.price)) : Number(form.price);
+
     if (editingId !== null) {
       setMenu(menu.map((item) =>
         item.id === editingId
-          ? { ...form, id: editingId, price: Number(form.price), image: normalizeImageUrl(form.image) }
+          ? { ...form, id: editingId, price, variants, image: normalizeImageUrl(form.image) }
           : item
       ));
     } else {
@@ -250,7 +260,8 @@ export default function OwnerDashboard({
         {
           ...form,
           id: Date.now(),
-          price: Number(form.price),
+          price,
+          variants,
           category: form.categories[0],
           image: normalizeImageUrl(form.image),
         },
@@ -284,6 +295,7 @@ export default function OwnerDashboard({
       categories,
       category: categories[0] || item.category || "",
       price: String(item.price),
+      variants: getItemVariants(item).map((variant) => ({ ...variant, price: String(variant.price) })),
     });
     setEditingId(item.id);
     setMenuTab("form");
@@ -597,17 +609,19 @@ export default function OwnerDashboard({
                 </div>
               </div>
 
-              <input
-                required
-                type="number"
-                min="0"
-                step="0.01"
-                name="price"
-                placeholder="Price (PHP)"
-                value={form.price}
-                onChange={updateField}
-                className="border rounded-lg p-3 w-full"
-              />
+              {form.variants.length === 0 && (
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  name="price"
+                  placeholder="Price (PHP)"
+                  value={form.price}
+                  onChange={updateField}
+                  className="border rounded-lg p-3 w-full"
+                />
+              )}
 
               <input
                 name="image"
@@ -616,6 +630,51 @@ export default function OwnerDashboard({
                 onChange={updateField}
                 className="border rounded-lg p-3 w-full"
               />
+
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">Variants (optional)</legend>
+                <p className="text-xs text-gray-500">Add sizes or options with their own prices, such as Family (12–15 pax).</p>
+                <div className="mt-3 space-y-3">
+                  {form.variants.map((variant, index) => (
+                    <div key={variant.id} className="flex flex-wrap items-end gap-2">
+                      <label className="min-w-[10rem] flex-1 text-sm font-medium">
+                        Variant name
+                        <input
+                          required
+                          value={variant.name}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setForm((current) => ({ ...current, variants: current.variants.map((entry) => entry.id === variant.id ? { ...entry, name: value } : entry) }));
+                          }}
+                          placeholder="e.g. Family (12–15 pax)"
+                          className="mt-1 h-11 w-full rounded-lg border px-3 font-normal"
+                        />
+                      </label>
+                      <label className="w-32 text-sm font-medium">
+                        Price (PHP)
+                        <input
+                          required
+                          type="number"
+                          min="0"
+                          max="99999999.99"
+                          step="0.01"
+                          value={variant.price}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setForm((current) => ({ ...current, variants: current.variants.map((entry) => entry.id === variant.id ? { ...entry, price: value } : entry) }));
+                          }}
+                          className="mt-1 h-11 w-full rounded-lg border px-3 font-normal"
+                        />
+                      </label>
+                      <button type="button" onClick={() => setForm((current) => ({ ...current, variants: current.variants.filter((entry) => entry.id !== variant.id) }))} aria-label={`Remove variant ${variant.name || index + 1}`} className="h-11 rounded-lg border px-3 text-sm text-red-600">Remove</button>
+                    </div>
+                  ))}
+                </div>
+                <button type="button" onClick={() => {
+                  const id = nextVariantId(form.variants);
+                  setForm((current) => ({ ...current, variants: [...current.variants, { id, name: "", price: "" }] }));
+                }} className="mt-3 rounded-lg border px-3 py-2 text-sm font-medium">Add variant</button>
+              </fieldset>
 
               <DescriptionEditor
                 id="product-description"
@@ -1239,7 +1298,7 @@ export default function OwnerDashboard({
                         <p className="text-xs text-gray-500">
                           {(Array.isArray(item.categories) && item.categories.length
                             ? item.categories.join(" · ")
-                            : item.category) + ` · ₱${Number(item.price).toFixed(2)}`}
+                            : item.category) + ` · ${getItemVariants(item).length ? "From " : ""}₱${Number(item.price).toFixed(2)}`}
                         </p>
                       </div>
 

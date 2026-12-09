@@ -249,6 +249,7 @@ export async function saveCafeMenu(cafeId, menu) {
     categories: Array.isArray(item.categories) ? item.categories : (item.category ? [item.category] : []),
     description: item.description || "",
     price: Number(item.price),
+    variants: Array.isArray(item.variants) ? item.variants : [],
     available: item.available,
     image: normalizeImageUrl(item.image),
     orientation: item.orientation || "portrait",

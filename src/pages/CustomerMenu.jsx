@@ -7,8 +7,9 @@ import ProductBadge from "../components/ProductBadge";
 import FormattedDescription from "../components/FormattedDescription";
 import HighlightFilter from "../components/HighlightFilter";
 import { sortCustomerMenu } from "../data/menuOrder";
-import { formatOrderSummary, getMessengerPageUrl, getOrderItems } from "../data/messengerOrder";
+import { formatOrderSummary, getMessengerPageUrl, getOrderItems, orderItemKey } from "../data/messengerOrder";
 import { getMenuItemCategoryImage } from "../data/categoryImages";
+import { getItemVariants } from "../data/menuVariants";
 import { getFontFamily } from "../lib/googleFonts";
 import useGoogleFont from "../lib/useGoogleFont";
 import { copyTextAndOpen } from "../lib/copyText";
@@ -18,7 +19,8 @@ export default function CustomerMenu({ cafe, menu }) {
   const [search, setSearch] = useState("");
   const [highlight, setHighlight] = useState("All");
   const [quantities, setQuantities] = useState({});
-  const [copyStatus, setCopyStatus] = useState("");
+  const [selectedVariants, setSelectedVariants] = useState({});
+  const [copyStatus, setCopyStatus] = useState(null);
   const [sendingOrder, setSendingOrder] = useState(false);
   const orderSummaryRef = useRef(null);
 
@@ -26,29 +28,32 @@ export default function CustomerMenu({ cafe, menu }) {
   const orderItems = getOrderItems(menu, quantities);
   const orderSummary = formatOrderSummary(cafe.name, orderItems);
 
-  const changeQuantity = (id, change) => {
+  const changeQuantity = (key, change) => {
     setQuantities((current) => ({
       ...current,
-      [id]: Math.max(0, Math.min(99, (current[id] || 0) + change)),
+      [key]: Math.max(0, Math.min(99, (current[key] || 0) + change)),
     }));
-    setCopyStatus("");
+    setCopyStatus(null);
   };
 
   const sendOrder = async () => {
     setSendingOrder(true);
-    setCopyStatus("");
+    setCopyStatus(null);
     try {
-      const copied = await copyTextAndOpen(
+      await copyTextAndOpen(
         orderSummaryRef.current,
         navigator.clipboard,
         document,
-        () => window.location.assign(messengerUrl),
+        {
+          open: () => window.open("about:blank", "_blank"),
+          url: messengerUrl,
+          setStatus: setCopyStatus,
+          wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
+        },
       );
-      setCopyStatus(copied
-        ? "Order copied. Paste it into the Messenger chat and send."
-        : "Could not copy automatically. Press and hold the order summary, choose Select all, then Copy.");
-    } catch {
-      setCopyStatus("Could not open Messenger automatically. Check the order summary and use the link below.");
+    } catch (error) {
+      console.error("Unable to prepare Messenger order:", error);
+      setCopyStatus({ error: true, message: "Could not prepare Messenger. Check your order and try again." });
     } finally {
       setSendingOrder(false);
     }
@@ -121,7 +126,15 @@ export default function CustomerMenu({ cafe, menu }) {
     return normalizeImageUrl(getMenuItemCategoryImage(item, cafe.category_images));
   };
 
-  const renderMenuCard = (item) => (
+  const renderMenuCard = (item) => {
+    const variants = getItemVariants(item);
+    const selectedId = selectedVariants[item.id] || "";
+    const selectedVariant = variants.find((variant) => String(variant.id) === selectedId);
+    const quantityKey = orderItemKey(item.id, selectedVariant?.id ?? null);
+    const quantity = variants.length && !selectedVariant ? 0 : quantities[quantityKey] || 0;
+    const itemLabel = selectedVariant ? `${item.name} (${selectedVariant.name})` : item.name;
+
+    return (
     <div
       key={item.id}
       className="bg-white rounded-2xl overflow-hidden shadow-sm"
@@ -158,10 +171,21 @@ export default function CustomerMenu({ cafe, menu }) {
 
         <div className="flex justify-between gap-2">
           <h3 className="font-bold">{item.name}</h3>
-          <span className="font-bold whitespace-nowrap">₱{Number(item.price).toFixed(2)}</span>
+          <span className="font-bold whitespace-nowrap">{variants.length > 0 ? "From " : ""}₱{Number(item.price).toFixed(2)}</span>
         </div>
 
         <FormattedDescription value={item.description} className="text-sm text-gray-500 mt-2" />
+
+        {variants.length > 0 && (
+          <ul aria-label={`${item.name} variants and prices`} className="mt-3 space-y-1 text-sm text-gray-700">
+            {variants.map((variant) => (
+              <li key={variant.id} className="flex justify-between gap-2">
+                <span>{variant.name}</span>
+                <span className="whitespace-nowrap">₱{Number(variant.price).toFixed(2)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {Array.isArray(item.categories) && item.categories.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -175,21 +199,41 @@ export default function CustomerMenu({ cafe, menu }) {
 
         {item.available && <p className="text-xs mt-4 font-medium text-green-700">Available</p>}
         {messengerUrl && item.available && (
-          <div className="mt-4 flex items-center gap-3">
-            {quantities[item.id] > 0 ? (
-              <>
-                <button type="button" onClick={() => changeQuantity(item.id, -1)} disabled={sendingOrder} aria-label={`Remove one ${item.name}`} className="h-10 w-10 rounded-lg border text-lg disabled:opacity-40">−</button>
-                <span aria-label={`${item.name} quantity`}>{quantities[item.id]}</span>
-                <button type="button" onClick={() => changeQuantity(item.id, 1)} disabled={sendingOrder || quantities[item.id] >= 99} aria-label={`Add one ${item.name}`} className="h-10 w-10 rounded-lg border text-lg disabled:opacity-40">+</button>
-              </>
-            ) : (
-              <button type="button" onClick={() => changeQuantity(item.id, 1)} disabled={sendingOrder} className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-40" style={{ backgroundColor: primaryColor }}>Add to order</button>
+          <div className="mt-4">
+            {variants.length > 0 && (
+              <label className="block text-sm font-medium">
+                Choose a variant
+                <select
+                  value={selectedId}
+                  disabled={sendingOrder}
+                  onChange={(event) => setSelectedVariants((current) => ({ ...current, [item.id]: event.target.value }))}
+                  className="mt-2 h-10 w-full rounded-lg border bg-white px-2 font-normal"
+                >
+                  <option value="">Select a variant</option>
+                  {variants.map((variant) => {
+                    const count = quantities[orderItemKey(item.id, variant.id)] || 0;
+                    return <option key={variant.id} value={String(variant.id)}>{variant.name} — ₱{Number(variant.price).toFixed(2)}{count ? ` (${count} in order)` : ""}</option>;
+                  })}
+                </select>
+              </label>
             )}
+            <div className={`${variants.length ? "mt-3 " : ""}flex items-center gap-3`}>
+              {quantity > 0 ? (
+                <>
+                  <button type="button" onClick={() => changeQuantity(quantityKey, -1)} disabled={sendingOrder} aria-label={`Remove one ${itemLabel}`} className="h-10 w-10 rounded-lg border text-lg disabled:opacity-40">−</button>
+                  <span aria-label={`${itemLabel} quantity`}>{quantity}</span>
+                  <button type="button" onClick={() => changeQuantity(quantityKey, 1)} disabled={sendingOrder || quantity >= 99} aria-label={`Add one ${itemLabel}`} className="h-10 w-10 rounded-lg border text-lg disabled:opacity-40">+</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => changeQuantity(quantityKey, 1)} disabled={sendingOrder || (variants.length > 0 && !selectedVariant)} className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-40" style={{ backgroundColor: primaryColor }}>Add to order</button>
+              )}
+            </div>
           </div>
         )}
       </div>
     </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen text-[#263B32]" style={{ backgroundColor }}>
@@ -250,7 +294,7 @@ export default function CustomerMenu({ cafe, menu }) {
         {messengerUrl && orderItems.length > 0 && (
           <section id="order-summary" aria-labelledby="order-heading" className="mb-6 rounded-xl bg-white p-5 shadow-sm">
             <h2 id="order-heading" className="text-lg font-bold" style={{ color: primaryColor }}>Your order</h2>
-            <p className="mt-1 text-sm text-gray-600">Send to Messenger copies your order and opens the chat. Paste and send it there; the store will confirm availability and the final total.</p>
+            <p className="mt-1 text-sm text-gray-600">Send to Messenger copies your order and opens the chat in a new tab. Paste and send it there; the store will confirm availability and the final total.</p>
             <textarea
               ref={orderSummaryRef}
               aria-label="Order summary"
@@ -262,8 +306,7 @@ export default function CustomerMenu({ cafe, menu }) {
             <div className="mt-3 flex flex-wrap gap-3">
               <button type="button" onClick={sendOrder} disabled={sendingOrder} className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-40" style={{ backgroundColor: primaryColor }}>Send to Messenger</button>
             </div>
-            <p role="status" className="mt-2 text-sm text-gray-600">{copyStatus}</p>
-            {copyStatus && <a href={messengerUrl} className="mt-2 inline-block text-sm underline">Open Messenger</a>}
+            <p role="status" className={copyStatus ? `mt-3 rounded-lg border p-3 text-sm font-semibold ${copyStatus.error ? "border-red-300 bg-red-50 text-red-800" : "border-green-300 bg-green-50 text-green-800"}` : ""}>{copyStatus?.message}</p>
           </section>
         )}
 

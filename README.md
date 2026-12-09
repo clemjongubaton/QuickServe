@@ -23,13 +23,15 @@ Menu List shows the saved order. Drag an item's handle to reorder visible items,
 
 The item form previews its image and orientation. If no item image is provided, the preview uses the saved category default, or a placeholder when none is set.
 
+Menu items can optionally have variants such as Family or Barkada, each with a name and price. Add, edit, or remove variants in the item form; items without variants keep their single price. Customers see all variant prices, and when Messenger ordering is enabled they choose a variant before adding it. Different variants have separate quantities in the order summary. Run `supabase-schema.sql` in the Supabase SQL Editor **before saving any menu changes** with this version, including changes to existing items.
+
 Under Store Details & Appearance, Sold-out Product Display controls whether unavailable products appear after available products or remain in their saved order. This changes only the customer-facing display; the saved product order stays unchanged. The default is Move to the Bottom.
 
 Store and product descriptions support line breaks, bold, italic, and bullet lists. Select text and use the formatting buttons, or type `**bold**`, `_italic_`, and `- ` at the start of a bullet line. The preview shows how the description will appear in the customer menu.
 
 In Store Details & Appearance, enable Allergen Information and customize its title and disclaimer for the bottom of the customer menu. The setting is off by default. Run `supabase-schema.sql` in the Supabase SQL Editor to add the store settings before saving.
 
-Under Store Details & Appearance, optionally enable Order via Messenger and enter the store's Facebook Page link in the form `https://m.me/YourPage`. Customers select items and use Send to Messenger to copy the summary and open the chat, where they paste and send it. The total is an estimate; the owner confirms the order, availability, delivery or pickup, and payment in chat. No order is sent or saved by QuickServe. If copying fails, customers can press and hold the summary, select all, copy it manually, and use the Messenger link shown. Run `supabase-schema.sql` in the Supabase SQL Editor before saving these settings on an existing database.
+Under Store Details & Appearance, optionally enable Order via Messenger and enter the store's Facebook Page link in the form `https://m.me/YourPage`. Send to Messenger copies the customer's order, shows a confirmation, and opens the chat in a new tab after a short delay; the customer pastes and sends it there. The total is an estimate; the owner confirms the order, availability, delivery or pickup, and payment in chat. No order is sent or saved by QuickServe. If copying fails, customers can select and copy the summary manually and find the store in Messenger. If the tab is blocked, they can allow pop-ups and retry. Run `supabase-schema.sql` in the Supabase SQL Editor before saving these settings on an existing database.
 
 In Store Details & Appearance, download the store menu QR code as a PNG. It uses the saved URL, not unsaved edits; if the business type, locale, or URL changes, download a new code. Generate printable codes from the published site rather than localhost.
 
@@ -44,6 +46,8 @@ on conflict (user_id) do nothing;
 ```
 
 Deploy the protected owner-creation function with `supabase functions deploy admin-create-owner`. Sign in at `/admin/login`; from Admin Access, use **Register Store** to create owner accounts and store profiles. Store URLs are unique by business type, locale, and slug, so the same locale and slug can be used under different business types. The owner login only provides a contact link for new registrations. A blank start or end date means no limit on that side, but the store must still be active. Public store and menu queries are restricted by the active flag and date range through row-level security.
+
+Deploy `supabase functions deploy admin-update-owner-password` to enable **Update password** in Admin Access. The function verifies the signed-in admin against the private allow-list and only updates a store's assigned owner; it never exposes the service-role key to the browser. The new password must have at least 8 characters and satisfy the project's Supabase password policy. The owner dashboard has no password-change control, but signed-in users can still change their own passwords through Supabase Auth directly; this feature does not enforce an admin-only password-change policy at the authentication layer.
 
 To remove admin access, delete the matching row from `public.admin_users` in the SQL Editor.
 

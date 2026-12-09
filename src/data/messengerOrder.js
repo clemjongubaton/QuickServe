@@ -1,3 +1,5 @@
+import { getItemVariants } from "./menuVariants.js";
+
 export function getMessengerPageUrl(value) {
   try {
     const url = new URL(value.trim());
@@ -11,10 +13,21 @@ export function getMessengerPageUrl(value) {
   }
 }
 
+export function orderItemKey(itemId, variantId = null) {
+  return JSON.stringify([String(itemId), variantId === null ? null : String(variantId)]);
+}
+
 export function getOrderItems(menu, quantities) {
-  return menu
-    .filter((item) => item.available && Number.isInteger(quantities[item.id]) && quantities[item.id] > 0)
-    .map((item) => ({ ...item, quantity: quantities[item.id] }));
+  return menu.flatMap((item) => {
+    if (!item.available) return [];
+    const variants = getItemVariants(item);
+    const choices = variants.length ? variants : [null];
+    return choices.flatMap((variant) => {
+      const quantity = quantities[orderItemKey(item.id, variant?.id ?? null)];
+      if (!Number.isInteger(quantity) || quantity <= 0) return [];
+      return [{ ...item, variant_name: variant?.name || "", price: variant ? variant.price : item.price, quantity }];
+    });
+  });
 }
 
 export function formatOrderSummary(storeName, items) {
@@ -23,7 +36,7 @@ export function formatOrderSummary(storeName, items) {
   return [
     `Hi! I'd like to order from ${storeName}:`,
     "",
-    ...items.map((item) => `${item.quantity} x ${item.name} - ₱${(lineTotal(item) / 100).toFixed(2)}`),
+    ...items.map((item) => `${item.quantity} x ${item.name}${item.variant_name ? ` (${item.variant_name})` : ""} - ₱${(lineTotal(item) / 100).toFixed(2)}`),
     "",
     `Estimated total: ₱${(total / 100).toFixed(2)}`,
     "Please confirm availability and the final total. Thank you!",

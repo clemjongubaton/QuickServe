@@ -36,6 +36,7 @@ create table if not exists public.menu_items (
   categories text[] not null default array[]::text[],
   description text default '',
   price numeric(10,2) not null default 0,
+  variants jsonb not null default '[]'::jsonb check (jsonb_typeof(variants) = 'array'),
   available boolean not null default true,
   image text default '',
   orientation text not null default 'portrait' check (orientation in ('landscape', 'portrait')),
@@ -48,6 +49,9 @@ create table if not exists public.menu_items (
 
 alter table public.menu_items
   add column if not exists orientation text not null default 'portrait';
+
+alter table public.menu_items
+  add column if not exists variants jsonb not null default '[]'::jsonb check (jsonb_typeof(variants) = 'array');
 
 alter table public.menu_items
   add column if not exists sort_order integer not null default 0;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ExternalLink, LogOut, Save, UserPlus } from "lucide-react";
+import { ExternalLink, KeyRound, LogOut, Save, UserPlus } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useToast } from "../components/Toast";
 import ThemedCategoryImage from "../components/ThemedCategoryImage";
@@ -14,6 +14,11 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [savingId, setSavingId] = useState(null);
   const [savedId, setSavedId] = useState(null);
+  const [passwordOwner, setPasswordOwner] = useState(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -64,6 +69,52 @@ export default function AdminDashboard() {
     }
   };
 
+  const selectPasswordOwner = (owner) => {
+    setPasswordOwner(owner);
+    setNewPassword("");
+    setConfirmPassword("");
+    setPasswordError("");
+  };
+
+  const updatePassword = async (event) => {
+    event.preventDefault();
+    setPasswordError("");
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Passwords do not match.");
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const { data, error: updateError } = await supabase.functions.invoke("admin-update-owner-password", {
+        body: { cafe_id: passwordOwner.cafe_id, password: newPassword },
+      });
+      if (updateError) {
+        let message = updateError.message || "Unable to update the owner password.";
+        const response = updateError.context;
+        if (response && typeof response.json === "function") {
+          try {
+            const responseBody = await response.clone().json();
+            if (typeof responseBody.error === "string") message = responseBody.error;
+          } catch (parseError) {
+            console.error("Unable to read password update error:", parseError);
+          }
+        }
+        throw new Error(message);
+      }
+      if (data?.success !== true) throw new Error("Unable to confirm the password update.");
+
+      selectPasswordOwner(null);
+      showToast("Owner password updated.");
+    } catch (updateError) {
+      const message = updateError.message || "Unable to update the owner password.";
+      setPasswordError(message);
+      showToast(message, "error");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
   const logout = async () => {
     await supabase.auth.signOut();
     navigate("/admin/login", { replace: true });
@@ -100,6 +151,31 @@ export default function AdminDashboard() {
       <section className="max-w-6xl mx-auto p-5">
         {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 text-red-700 p-3 text-sm">{error}</p>}
 
+        {passwordOwner && (
+          <section key={passwordOwner.cafe_id} aria-labelledby="password-heading" className="mb-5 rounded-xl border border-[#d9ddd7] bg-white p-5">
+            <h2 id="password-heading" className="text-lg font-bold">Update owner password</h2>
+            <p className="mt-1 text-sm text-gray-600">{passwordOwner.cafe_name} · {passwordOwner.owner_email}</p>
+            <form onSubmit={updatePassword} className="mt-4 max-w-md space-y-3">
+              <label className="block text-sm font-medium">
+                New password
+                <input required autoFocus minLength="8" maxLength="1024" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="mt-1 w-full rounded-lg border p-3" />
+              </label>
+              <label className="block text-sm font-medium">
+                Confirm new password
+                <input required minLength="8" maxLength="1024" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="mt-1 w-full rounded-lg border p-3" />
+              </label>
+              <p className="text-xs text-gray-500">Use at least 8 characters. Supabase password requirements also apply.</p>
+              {passwordError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{passwordError}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" disabled={savingPassword} className="rounded-lg bg-[#173B30] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+                  {savingPassword ? "Updating..." : "Update password"}
+                </button>
+                <button type="button" disabled={savingPassword} onClick={() => selectPasswordOwner(null)} className="rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-50">Cancel</button>
+              </div>
+            </form>
+          </section>
+        )}
+
         {loading ? (
           <p className="py-10 text-center text-gray-500">Loading owners...</p>
         ) : error && owners.length === 0 ? (
@@ -120,7 +196,7 @@ export default function AdminDashboard() {
                   <th scope="col" className="px-4 py-3">Valid from</th>
                   <th scope="col" className="px-4 py-3">Valid until</th>
                   <th scope="col" className="px-4 py-3">Open</th>
-                  <th scope="col" className="px-4 py-3"><span className="sr-only">Save</span></th>
+                  <th scope="col" className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e5e8e3]">
@@ -158,9 +234,14 @@ export default function AdminDashboard() {
                       </a>
                     </td>
                     <td className="px-4 py-3">
-                      <button type="button" onClick={() => saveOwner(owner)} disabled={savingId === owner.cafe_id} aria-label={`Save access settings for ${owner.cafe_name}`} title={savedId === owner.cafe_id ? "Saved" : "Save changes"} className="inline-flex h-9 w-9 items-center justify-center rounded border border-gray-300 text-[#173B30] hover:bg-[#edf0eb] disabled:opacity-50">
-                        <Save size={16} />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => saveOwner(owner)} disabled={savingId === owner.cafe_id} aria-label={`Save access settings for ${owner.cafe_name}`} title="Save active status and dates" className="inline-flex h-9 items-center gap-1 rounded bg-[#173B30] px-3 text-white hover:opacity-90 disabled:opacity-50">
+                          <Save size={16} /> {savingId === owner.cafe_id ? "Saving..." : savedId === owner.cafe_id ? "Saved" : "Save"}
+                        </button>
+                        <button type="button" disabled={!owner.owner_id || savingPassword} onClick={() => selectPasswordOwner(owner)} aria-label={`Update password for ${owner.cafe_name}`} title="Update owner password" className="inline-flex h-9 w-9 items-center justify-center rounded border border-gray-300 text-[#173B30] hover:bg-[#edf0eb] disabled:opacity-50">
+                          <KeyRound size={16} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
