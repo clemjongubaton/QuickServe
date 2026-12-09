@@ -12,6 +12,9 @@ create table if not exists public.cafes (
   accent_color text not null default '#E9C99A',
   background_color text not null default '#F7F4ED',
   logo_url text not null default '',
+  show_logo boolean not null default true,
+  show_store_name boolean not null default true,
+  logo_position text not null default 'above' check (logo_position in ('above', 'below')),
   allergen_information_enabled boolean not null default false,
   allergen_information_title text not null default 'Allergen Information',
   allergen_information text not null default 'Please inform our staff if you have any food allergies or dietary restrictions. Some products may contain or come into contact with allergens. Please ask our staff for specific ingredient and allergen information.',
@@ -72,6 +75,15 @@ alter table public.cafes
 
 alter table public.cafes
   add column if not exists logo_url text not null default '';
+
+alter table public.cafes
+  add column if not exists show_logo boolean not null default true;
+
+alter table public.cafes
+  add column if not exists show_store_name boolean not null default true;
+
+alter table public.cafes
+  add column if not exists logo_position text not null default 'above' check (logo_position in ('above', 'below'));
 
 alter table public.cafes
   add column if not exists allergen_information_enabled boolean not null default false;

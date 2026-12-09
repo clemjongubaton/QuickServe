@@ -54,3 +54,14 @@ test("aligns formatting with the trimmed store name on save", () => {
   ]);
   assert.equal(trimStoreNameStyles("  Cafe  ", null), null);
 });
+
+test("preserves accented letters and special characters when styling a name", () => {
+  const name = "Café & Niño ☕";
+  const styles = toggleStoreNameStyle(name, null, 0, "Café".length, "italic");
+  assert.deepEqual(getStoreNameSegments(name, styles), [
+    { text: "Café", bold: true, italic: true },
+    { text: " & Niño ☕", bold: true, italic: false },
+  ]);
+  const decomposed = "Cafe\u0301";
+  assert.equal(getStoreNameSegments(decomposed, null).map((segment) => segment.text).join(""), decomposed);
+});

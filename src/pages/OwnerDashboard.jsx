@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, Coffee, LogOut, ArrowUp, ArrowDown, ExternalLink } from "lucide-react";
-import { getThemedCategoryImage, normalizeImageUrl, slugify, updateCafeProfile } from "../data/cafeStore";
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { normalizeImageUrl, slugify, updateCafeProfile } from "../data/cafeStore";
 import { useToast } from "../components/Toast";
 import ThemedCategoryImage from "../components/ThemedCategoryImage";
-import StoreLogo from "../components/StoreLogo";
+import StoreIdentity from "../components/StoreIdentity";
+import CategoryImagePicker from "../components/CategoryImagePicker";
+import MenuItemImage from "../components/MenuItemImage";
+import SortableMenuRow from "../components/SortableMenuRow";
 import ProductBadge from "../components/ProductBadge";
 import FormattedDescription from "../components/FormattedDescription";
 import DescriptionEditor from "../components/DescriptionEditor";
 import HighlightFilter from "../components/HighlightFilter";
-import StyledStoreName from "../components/StyledStoreName";
 import { isStoreNameStyled, rebaseStoreNameStyles, toggleStoreNameStyle, trimStoreNameStyles } from "../data/storeNameStyles";
 import { createStoreMenuUrl } from "../data/storeMenuUrl";
 import { getMessengerPageUrl } from "../data/messengerOrder";
+import { getMissingImagesForSave, getMenuItemCategoryImage } from "../data/categoryImages";
+import { moveMenuItem, sortCustomerMenu } from "../data/menuOrder";
 import StoreQrCode from "../components/StoreQrCode";
 import { DEFAULT_FONT, GOOGLE_FONT_PREFIX, getFontFamily, getGoogleFontName } from "../lib/googleFonts";
 import useGoogleFont from "../lib/useGoogleFont";
@@ -60,6 +66,19 @@ const presetCategoryImages = {
   "Ice Cream": `${import.meta.env.BASE_URL}category-ice-cream.svg`,
   Noodles: `${import.meta.env.BASE_URL}category-noodles.svg`,
   Soda: `${import.meta.env.BASE_URL}category-soda.svg`,
+  Flowers: `${import.meta.env.BASE_URL}category-flowers.svg`,
+  Tools: `${import.meta.env.BASE_URL}category-tools.svg`,
+  Book: `${import.meta.env.BASE_URL}category-book.svg`,
+  "Trading Card": `${import.meta.env.BASE_URL}category-trading-card.svg`,
+  "Jigsaw Puzzle": `${import.meta.env.BASE_URL}category-jigsaw.svg`,
+  Clothes: `${import.meta.env.BASE_URL}category-clothes.svg`,
+  Towel: `${import.meta.env.BASE_URL}category-towel.svg`,
+  Sanitizer: `${import.meta.env.BASE_URL}category-sanitizer.svg`,
+  Laptop: `${import.meta.env.BASE_URL}category-laptop.svg`,
+  Gadgets: `${import.meta.env.BASE_URL}category-gadgets.svg`,
+  Milk: `${import.meta.env.BASE_URL}category-milk.svg`,
+  Gravel: `${import.meta.env.BASE_URL}category-gravel.svg`,
+  Sand: `${import.meta.env.BASE_URL}category-sand.svg`,
 };
 
 function FontSelector({ label, value, onChange, status }) {
@@ -118,6 +137,7 @@ export default function OwnerDashboard({
 
   const [form, setForm] = useState({ ...emptyForm, ...defaultCategoryFields });
   const [editingId, setEditingId] = useState(null);
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState("");
   const storeNameRef = useRef(null);
   const [nameSelection, setNameSelection] = useState({ start: 0, end: 0 });
   const [theme, setTheme] = useState({
@@ -128,6 +148,9 @@ export default function OwnerDashboard({
     accent_color: cafe.accent_color || "#E9C99A",
     background_color: cafe.background_color || "#F7F4ED",
     logo_url: cafe.logo_url || "",
+    show_logo: cafe.show_logo ?? true,
+    show_store_name: cafe.show_store_name ?? true,
+    logo_position: cafe.logo_position || "above",
     store_name_font_family: cafe.store_name_font_family || "Inter, system-ui, sans-serif",
     store_name_font_size: Number(cafe.store_name_font_size) || 30,
     store_name_font_color: cafe.store_name_font_color || "#FFFFFF",
@@ -149,7 +172,14 @@ export default function OwnerDashboard({
     category_images: cafe.category_images || {},
   });
   const [activeTab, setActiveTab] = useState("profile");
+  const [menuTab, setMenuTab] = useState("list");
+  const [movingItem, setMovingItem] = useState(false);
+  const dragSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const [categoryName, setCategoryName] = useState("");
+  const [imagePickerCategory, setImagePickerCategory] = useState(null);
   const [menuSearch, setMenuSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [highlightFilter, setHighlightFilter] = useState("All");
@@ -166,6 +196,9 @@ export default function OwnerDashboard({
       accent_color: cafe.accent_color || "#E9C99A",
       background_color: cafe.background_color || "#F7F4ED",
       logo_url: cafe.logo_url || "",
+      show_logo: cafe.show_logo ?? true,
+      show_store_name: cafe.show_store_name ?? true,
+      logo_position: cafe.logo_position || "above",
       store_name_font_family: cafe.store_name_font_family || "Inter, system-ui, sans-serif",
       store_name_font_size: Number(cafe.store_name_font_size) || 30,
       store_name_font_color: cafe.store_name_font_color || "#FFFFFF",
@@ -226,10 +259,22 @@ export default function OwnerDashboard({
 
     setForm({ ...emptyForm, ...defaultCategoryFields });
     setEditingId(null);
+    setMenuTab("list");
     showToast(editingId !== null ? "Menu item updated." : "Menu item saved.");
   };
 
   const editItem = (item) => {
+    if (editingId === item.id) {
+      setMenuTab("form");
+      return;
+    }
+
+    const emptyItem = { ...emptyForm, ...defaultCategoryFields };
+    const hasDraft = editingId !== null || Object.keys(emptyForm).some((key) =>
+      JSON.stringify(form[key]) !== JSON.stringify(emptyItem[key]),
+    );
+    if (hasDraft && !window.confirm("Discard your current item draft and edit this item?")) return;
+
     const categories = Array.isArray(item.categories)
       ? item.categories
       : (item.category ? [item.category] : []);
@@ -241,29 +286,46 @@ export default function OwnerDashboard({
       price: String(item.price),
     });
     setEditingId(item.id);
+    setMenuTab("form");
   };
 
   const deleteItem = (id) => {
     if (window.confirm("Delete this menu item?")) {
       setMenu(menu.filter((item) => item.id !== id));
+      if (editingId === id) {
+        setForm({ ...emptyForm, ...defaultCategoryFields });
+        setEditingId(null);
+      }
       showToast("Menu item deleted.");
     }
   };
 
-  const moveItem = (index, direction) => {
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= menu.length) return;
-
-    const arranged = [...menu];
-    [arranged[index], arranged[targetIndex]] = [arranged[targetIndex], arranged[index]];
-
-    setMenu(arranged.map((item, order) => ({
-      ...item,
-      sort_order: order,
-    })));
+  const moveItem = async ({ active, over }) => {
+    if (!over) return;
+    const arranged = moveMenuItem(menu, orderedOwnerMenu, active.id, over.id);
+    if (!arranged || movingItem) return;
+    setMovingItem(true);
+    try {
+      await setMenu(arranged);
+    } finally {
+      setMovingItem(false);
+    }
   };
 
   const saveTheme = async () => {
+    const missingImages = getMissingImagesForSave(
+      theme.categories,
+      theme.category_images,
+      cafe.categories || ["All", "Coffee", "Non-Coffee", "Pastries"],
+      cafe.category_images,
+      activeTab === "categories",
+    );
+    if (missingImages.length) {
+      setActiveTab("categories");
+      showToast(`Choose a default image for: ${missingImages.join(", ")}.`, "error");
+      return;
+    }
+
     const normalizedSlug = slugify(theme.slug);
     if (!normalizedSlug) {
       window.alert("Store URL cannot be empty.");
@@ -394,30 +456,14 @@ export default function OwnerDashboard({
     ? highlightedOwnerMenu
     : baseFilteredOwnerMenu;
 
-  const orderedOwnerMenu = [...filteredOwnerMenu].sort((a, b) => {
-    if (Boolean(a.is_new) !== Boolean(b.is_new)) return a.is_new ? -1 : 1;
-    if (Boolean(a.available) !== Boolean(b.available)) return a.available ? -1 : 1;
-    return Number(a.sort_order || 0) - Number(b.sort_order || 0);
-  });
+  const orderedOwnerMenu = sortCustomerMenu(filteredOwnerMenu, "original");
 
   const getItemImage = (item) => {
     if (item.image) return normalizeImageUrl(item.image);
-
-    const itemCategories = Array.isArray(item.categories)
-      ? item.categories
-      : (item.category ? [item.category] : []);
-
-    const fallbackCategory = item.category || itemCategories[0];
-    const categoryImage = cafe.category_images?.[fallbackCategory]
-      || theme.category_images?.[fallbackCategory];
-    return categoryImage
-      ? getThemedCategoryImage(fallbackCategory, categoryImage, {
-          primary: cafe.primary_color || theme.primary_color,
-          accent: cafe.accent_color || theme.accent_color,
-          background: cafe.background_color || theme.background_color,
-        })
-      : "";
+    return normalizeImageUrl(getMenuItemCategoryImage(item, theme.category_images));
   };
+  const itemImageUrl = normalizeImageUrl(form.image);
+  const previewImageUrl = itemImageUrl || normalizeImageUrl(getMenuItemCategoryImage(form, cafe.category_images));
 
   const savedStoreUrl = createStoreMenuUrl(
     window.location.origin,
@@ -446,7 +492,7 @@ export default function OwnerDashboard({
   const businessLabel = businessTypeLabels[theme.business_type] || businessTypeLabels[cafe.business_type] || "Business";
 
   return (
-    <div className="min-h-screen bg-[#F7F4ED] text-[#263B32]">
+    <div className="owner-dashboard min-h-screen bg-[#F7F4ED] text-[#263B32]">
       <header className="bg-[#173B30] p-6 text-white">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -504,7 +550,18 @@ export default function OwnerDashboard({
           </button>
         </div>
 
-        {activeTab === "menu" ? (
+        {activeTab === "menu" && (
+          <div role="group" aria-label="Menu item views" className="mb-5 flex flex-wrap gap-2">
+            <button type="button" aria-pressed={menuTab === "list"} onClick={() => setMenuTab("list")} className={`rounded-lg px-4 py-2 text-sm font-medium ${menuTab === "list" ? "bg-[#173B30] text-white" : "bg-white text-[#263B32]"}`}>
+              Menu List
+            </button>
+            <button type="button" aria-pressed={menuTab === "form"} onClick={() => setMenuTab("form")} disabled={movingItem} className={`rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-40 ${menuTab === "form" ? "bg-[#173B30] text-white" : "bg-white text-[#263B32]"}`}>
+              {editingId !== null ? "Edit Item" : "Add Item"}
+            </button>
+          </div>
+        )}
+
+        {activeTab === "menu" && menuTab === "form" ? (
           <form
             onSubmit={saveItem}
             className="bg-white rounded-2xl p-5 shadow-sm mb-8"
@@ -568,26 +625,55 @@ export default function OwnerDashboard({
                 className="sm:col-span-2"
               />
 
-              <select
-                name="orientation"
-                value={form.orientation}
-                onChange={updateField}
-                className="border rounded-lg p-3 w-full bg-white"
-              >
-                <option value="landscape">Landscape image</option>
-                <option value="portrait">Portrait image</option>
-              </select>
+              <div>
+                <label className="block text-sm font-medium">
+                  Image orientation
+                  <select
+                    name="orientation"
+                    value={form.orientation}
+                    onChange={updateField}
+                    className="mt-2 block h-10 w-44 max-w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  >
+                    <option value="landscape">Landscape</option>
+                    <option value="portrait">Portrait</option>
+                  </select>
+                </label>
+                <p className="mt-4 text-sm font-medium">Image preview</p>
+                <div className="mt-2 w-full max-w-xs overflow-hidden rounded-xl border">
+                  <MenuItemImage
+                    key={previewImageUrl}
+                    src={previewImageUrl}
+                    hasItemImage={Boolean(itemImageUrl)}
+                    orientation={form.orientation}
+                    available={form.available}
+                    theme={{ primary: cafe.primary_color, accent: cafe.accent_color, background: cafe.background_color }}
+                    alt={form.name ? `Preview of ${form.name}` : "Menu item image preview"}
+                    onError={() => setFailedPreviewUrl(previewImageUrl)}
+                    onLoad={() => setFailedPreviewUrl((current) => current === previewImageUrl ? "" : current)}
+                  />
+                </div>
+                {previewImageUrl && failedPreviewUrl === previewImageUrl ? (
+                  <p role="alert" className="mt-1 text-xs text-red-600">Image could not be loaded. Check that the link is public and accessible.</p>
+                ) : (
+                  <p className="mt-1 text-xs text-gray-500">
+                    {itemImageUrl ? "Preview of the item image." : previewImageUrl ? "Using the saved category default image." : "No image set; the default placeholder will be shown."}
+                  </p>
+                )}
+              </div>
 
-              <input
-                type="number"
-                name="sort_order"
-                min="0"
-                step="1"
-                placeholder="Menu order"
-                value={form.sort_order}
-                onChange={updateField}
-                className="border rounded-lg p-3 w-full"
-              />
+              <label className="text-sm font-medium">
+                Menu display order
+                <input
+                  type="number"
+                  name="sort_order"
+                  min="0"
+                  step="1"
+                  value={form.sort_order}
+                  onChange={updateField}
+                  className="mt-2 border rounded-lg p-3 w-full"
+                />
+                <span className="mt-1 block text-xs font-normal text-gray-500">Lower numbers appear first within a category. Sold-out items may appear last, depending on your store settings.</span>
+              </label>
             </div>
 
             <div className="flex flex-wrap items-center gap-5 mt-4 text-sm">
@@ -627,6 +713,7 @@ export default function OwnerDashboard({
                   onClick={() => {
                     setForm({ ...emptyForm, ...defaultCategoryFields });
                     setEditingId(null);
+                    setMenuTab("list");
                   }}
                   className="bg-gray-200 px-5 rounded-lg"
                 >
@@ -642,6 +729,10 @@ export default function OwnerDashboard({
               <fieldset className="rounded-lg border p-4 sm:col-span-2">
                 <legend className="px-1 text-sm font-medium">Store name</legend>
                 <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                    <input type="checkbox" checked={theme.show_store_name} onChange={(event) => setTheme({ ...theme, show_store_name: event.target.checked })} className="accent-[#173B30]" />
+                    Show store name on customer menu
+                  </label>
                   <div className="sm:col-span-2">
                     <label htmlFor="store-name" className="text-sm font-medium">Store name</label>
                     <input
@@ -656,6 +747,7 @@ export default function OwnerDashboard({
                       onSelect={(event) => setNameSelection({ start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd })}
                       className="mt-2 h-12 w-full rounded-lg border px-3"
                     />
+                    <p className="mt-1 text-xs text-gray-500">Special characters are supported, for example Café or Niño.</p>
                     <div className="mt-2 flex gap-2">
                       {["bold", "italic"].map((style) => (
                         <button
@@ -846,9 +938,21 @@ export default function OwnerDashboard({
               <fieldset className="rounded-lg border p-4 sm:col-span-2">
                 <legend className="px-1 text-sm font-medium">Store logo</legend>
                 <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                    <input type="checkbox" checked={theme.show_logo} onChange={(event) => setTheme({ ...theme, show_logo: event.target.checked })} className="accent-[#173B30]" />
+                    Show logo on customer menu
+                  </label>
                   <label className="text-sm font-medium sm:col-span-2">
-                    Logo URL
+                    Logo URL (optional)
                     <input type="url" value={theme.logo_url} onChange={(event) => setTheme({ ...theme, logo_url: event.target.value })} placeholder="https://example.com/logo.png" className="mt-2 h-12 w-full rounded-lg border px-3" />
+                    <span className="mt-1 block text-xs font-normal text-gray-500">If empty, a default icon is shown when the logo is visible.</span>
+                  </label>
+                  <label className="text-sm font-medium">
+                    Logo position
+                    <select value={theme.logo_position} onChange={(event) => setTheme({ ...theme, logo_position: event.target.value })} className="mt-2 h-12 w-full rounded-lg border bg-white px-3">
+                      <option value="above">Above store name</option>
+                      <option value="below">Below store name</option>
+                    </select>
                   </label>
                   <label className="text-sm font-medium">
                     Logo size: {theme.logo_size}px
@@ -945,10 +1049,7 @@ export default function OwnerDashboard({
               </label>
             </div>
             <div className="mt-5 rounded-xl p-5 text-center text-white" style={{ backgroundColor: theme.primary_color }}>
-              <StoreLogo url={theme.logo_url} name={theme.name || "Store"} size={theme.logo_size} accentColor={theme.accent_color} shape={theme.logo_shape} />
-              <p className="font-bold" style={{ fontFamily: getFontFamily(theme.store_name_font_family), fontSize: `${theme.store_name_font_size}px`, color: theme.store_name_font_color }}>
-                <StyledStoreName name={theme.name || "Store name"} styles={theme.name ? theme.store_name_styles : null} />
-              </p>
+              <StoreIdentity cafe={theme} preview />
               <FormattedDescription
                 value={theme.description || "Store description"}
                 className="mt-2"
@@ -964,6 +1065,7 @@ export default function OwnerDashboard({
         ) : activeTab === "categories" ? (
           <section className="bg-white rounded-2xl p-5 shadow-sm mb-8">
             <h3 className="font-bold text-lg mb-4">Menu Categories</h3>
+            <p className="mb-4 text-sm text-gray-600">Each category needs a default image, used for menu items without their own image.</p>
 
             <div className="flex gap-2">
               <input
@@ -986,57 +1088,28 @@ export default function OwnerDashboard({
             <ul className="mt-4 space-y-2">
               {theme.categories.filter((category) => category !== "All").map((category, index) => (
                 <li key={category} className="flex items-center gap-2 rounded-lg border p-2">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{category}</span>
-                    <input
-                      type="url"
-                      value={theme.category_images?.[category] || ""}
-                      onChange={(event) => setTheme({
-                        ...theme,
-                        category_images: {
-                          ...theme.category_images,
-                          [category]: event.target.value,
-                        },
-                      })}
-                      placeholder="Preset or custom default image URL"
-                      className="mt-1 h-9 w-full rounded border px-2 text-xs"
-                    />
-
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {Object.entries(presetCategoryImages).map(([presetName, presetUrl]) => (
-                        <button
-                          key={presetName}
-                          type="button"
-                          onClick={() => setTheme({
-                            ...theme,
-                            category_images: {
-                              ...theme.category_images,
-                              [category]: presetUrl,
-                            },
-                          })}
-                          className="rounded border bg-white px-2 py-1 text-[11px]"
-                        >
-                          {presetName}
+                    <div className="mt-2 flex items-center gap-3">
+                      {theme.category_images?.[category]?.trim() && (
+                        <ThemedCategoryImage
+                          src={normalizeImageUrl(theme.category_images[category])}
+                          theme={{ primary: theme.primary_color, accent: theme.accent_color, background: theme.background_color }}
+                          alt=""
+                          className="h-16 w-20 shrink-0 rounded-lg border bg-white p-1 object-contain"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className={`text-xs ${theme.category_images?.[category]?.trim() ? "text-gray-500" : "text-red-600"}`}>
+                          {theme.category_images?.[category]?.trim()
+                            ? Object.entries(presetCategoryImages).find(([, url]) => url === theme.category_images[category])?.[0] || "Custom image"
+                            : "Default image required"}
+                        </p>
+                        <button type="button" onClick={() => setImagePickerCategory(category)} aria-label={`${theme.category_images?.[category]?.trim() ? "Change" : "Choose"} image for ${category}`} className="mt-1 rounded border px-2 py-1 text-xs font-medium">
+                          {theme.category_images?.[category]?.trim() ? "Change image" : "Choose image"}
                         </button>
-                      ))}
+                      </div>
                     </div>
-
-                    {theme.category_images?.[category] && (
-                      <ThemedCategoryImage
-                        src={getThemedCategoryImage(category, theme.category_images[category], {
-                          primary: theme.primary_color,
-                          accent: theme.accent_color,
-                          background: theme.background_color,
-                        })}
-                        theme={{
-                          primary: theme.primary_color,
-                          accent: theme.accent_color,
-                          background: theme.background_color,
-                        }}
-                        alt=""
-                        className="mt-2 h-16 w-24 rounded-lg border bg-white p-1 object-contain"
-                      />
-                    )}
                   </div>
 
                   <button type="button" onClick={() => moveCategory(index + 1, -1)} className="p-2 text-gray-500" title="Move category up"><ArrowUp size={16} /></button>
@@ -1053,14 +1126,28 @@ export default function OwnerDashboard({
             >
               Save Categories
             </button>
+            {imagePickerCategory !== null && (
+              <CategoryImagePicker
+                category={imagePickerCategory}
+                value={theme.category_images?.[imagePickerCategory] || ""}
+                presets={presetCategoryImages}
+                theme={{ primary: theme.primary_color, accent: theme.accent_color, background: theme.background_color }}
+                onSelect={(url) => setTheme((current) => ({
+                  ...current,
+                  category_images: { ...current.category_images, [imagePickerCategory]: url },
+                }))}
+                onClose={() => setImagePickerCategory(null)}
+              />
+            )}
           </section>
         ) : null}
 
-        {activeTab === "menu" && (
+        {activeTab === "menu" && menuTab === "list" && (
           <>
             <h3 className="text-xl font-bold mb-4">
               Menu Items ({filteredOwnerMenu.length}/{menu.length})
             </h3>
+            <p className="mb-4 text-sm text-gray-600">Drag the handle to reorder. With a keyboard, press Space, use the arrow keys, then press Space to drop. The customer menu may group items by category or move sold-out items to the bottom.</p>
 
             <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
               <input
@@ -1098,6 +1185,20 @@ export default function OwnerDashboard({
               ))}
             </div>
 
+            <DndContext
+              sensors={dragSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={moveItem}
+              accessibility={{
+                announcements: {
+                  onDragStart: ({ active }) => `Picked up ${orderedOwnerMenu.find((item) => item.id === active.id)?.name || "item"}.`,
+                  onDragOver: ({ active, over }) => over ? `${orderedOwnerMenu.find((item) => item.id === active.id)?.name || "Item"} is over position ${orderedOwnerMenu.findIndex((item) => item.id === over.id) + 1}.` : "Not over a menu item.",
+                  onDragEnd: ({ active, over }) => over ? `Dropped ${orderedOwnerMenu.find((item) => item.id === active.id)?.name || "item"} at position ${orderedOwnerMenu.findIndex((item) => item.id === over.id) + 1}.` : "Reordering cancelled.",
+                  onDragCancel: () => "Reordering cancelled.",
+                },
+              }}
+            >
+            <SortableContext items={orderedOwnerMenu.map((item) => item.id)} strategy={verticalListSortingStrategy}>
             <div className="space-y-3">
               {filteredOwnerMenu.length === 0 ? (
                 <div className="text-center text-gray-500 py-4">
@@ -1105,12 +1206,11 @@ export default function OwnerDashboard({
                 </div>
               ) : (
                 orderedOwnerMenu.map((item) => {
-                  const index = menu.findIndex((menuItem) => menuItem.id === item.id);
-
                   return (
-                    <div
+                    <SortableMenuRow
                       key={item.id}
-                      className="bg-white p-4 rounded-xl flex items-center gap-3"
+                      item={item}
+                      disabled={movingItem}
                     >
                       {getItemImage(item) ? (
                         <ThemedCategoryImage
@@ -1143,29 +1243,10 @@ export default function OwnerDashboard({
                         </p>
                       </div>
 
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => moveItem(index, -1)}
-                          className="p-2 text-gray-500"
-                          disabled={menu[0].id === item.id}
-                          title="Move up"
-                        >
-                          <ArrowUp size={18} />
-                        </button>
-
-                        <button
-                          onClick={() => moveItem(index, 1)}
-                          className="p-2 text-gray-500"
-                          disabled={menu[menu.length - 1].id === item.id}
-                          title="Move down"
-                        >
-                          <ArrowDown size={18} />
-                        </button>
-                      </div>
-
                       <button
                         onClick={() => editItem(item)}
-                        className="p-2 text-blue-600"
+                        disabled={movingItem}
+                        className="p-2 text-blue-600 disabled:opacity-40"
                         title="Edit"
                       >
                         <Pencil size={18} />
@@ -1173,16 +1254,19 @@ export default function OwnerDashboard({
 
                       <button
                         onClick={() => deleteItem(item.id)}
-                        className="p-2 text-red-500"
+                        disabled={movingItem}
+                        className="p-2 text-red-500 disabled:opacity-40"
                         title="Delete"
                       >
                         <Trash2 size={18} />
                       </button>
-                    </div>
+                    </SortableMenuRow>
                   );
                 })
               )}
             </div>
+            </SortableContext>
+            </DndContext>
           </>
         )}
       </main>

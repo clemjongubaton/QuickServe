@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
 
 import CustomerMenu from "./pages/CustomerMenu";
@@ -75,6 +75,7 @@ function AppContent() {
   const [session, setSession] = useState(null);
   const [cafe, setCafe] = useState(initialCafe);
   const [menu, setMenu] = useState(initialMenu);
+  const menuSaveQueue = useRef(Promise.resolve());
   const [loadingSession, setLoadingSession] = useState(true);
 
   useEffect(() => {
@@ -160,12 +161,12 @@ function AppContent() {
     setMenu(nextValue);
 
     if (session?.cafeId) {
-      try {
-        await saveCafeMenu(session.cafeId, nextValue);
-      } catch (error) {
+      const cafeId = session.cafeId;
+      menuSaveQueue.current = menuSaveQueue.current.then(() => saveCafeMenu(cafeId, nextValue)).catch((error) => {
         console.error("Unable to save cafe menu:", error);
         showToast(error.message || "Unable to save menu. Check the database migration.", "error");
-      }
+      });
+      await menuSaveQueue.current;
     }
   };
 

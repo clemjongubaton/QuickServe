@@ -101,7 +101,7 @@ async function themeSvg(url, theme) {
   }
 }
 
-export default function ThemedCategoryImage({ src, theme = {}, alt = "", className = "" }) {
+export default function ThemedCategoryImage({ src, theme = {}, alt = "", className = "", onError, onLoad }) {
   const primary = theme.primary || "#173B30";
   const accent = theme.accent || "#E9C99A";
   const background = theme.background || "#F7F4ED";
@@ -123,5 +123,5 @@ export default function ThemedCategoryImage({ src, theme = {}, alt = "", classNa
     };
   }, [src, primary, accent, background]);
 
-  return <img src={resolvedSrc} alt={alt} className={className} />;
+  return <img src={resolvedSrc} alt={alt} className={className} onError={onError} onLoad={onLoad} />;
 }

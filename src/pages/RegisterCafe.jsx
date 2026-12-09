@@ -112,6 +112,7 @@ export default function RegisterCafe() {
           <label className="block text-sm font-medium">
             Store name
             <input required name="name" value={form.name} onChange={updateField} className="mt-1 border rounded-lg p-3 w-full" />
+            <span className="mt-1 block text-xs font-normal text-gray-500">Special characters are supported, for example Café or Niño.</span>
           </label>
 
           <label className="block text-sm font-medium">

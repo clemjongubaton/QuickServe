@@ -6,10 +6,22 @@ In the owner dashboard under Store Details & Appearance, choose an existing font
 
 Select part of the store name and use Bold or Italic to toggle that style. Existing store names remain bold until their formatting is changed.
 
+Store names support accented letters and other special characters, such as `Café` or `Niño`. The store URL is separate and uses lowercase letters, numbers, and hyphens.
+
 Store colors apply to the customer menu and its previews, not the owner dashboard interface.
 The selected category and highlight "All" use the store name font color against the primary color.
 
 The logo shape can be set to circle, rounded square, original shape, or square, circle, and rounded square fit. The non-fit options show the full image; fit fills the chosen frame and may crop it. Logo size controls the frame or maximum image dimensions. Run `supabase-schema.sql` in the Supabase SQL Editor to add the appearance settings to existing databases before saving them.
+
+In Store Details & Appearance, independently show or hide the store name and logo, and place the logo above or below the name. The logo URL is optional; when the logo is shown without a URL, a default icon appears. A hidden store name remains available to screen readers. Run `supabase-schema.sql` before saving these settings on an existing database.
+
+Under Categories, choose an image for each category from the searchable presets or enter a publicly accessible image URL, then save the categories. The category image is used when a menu item has no image of its own. For items with multiple categories, the first selected category with an image is used. Existing stores without category images can still save unrelated profile changes, but must choose images before saving category changes.
+
+Under Menu Items, use Menu List to browse and manage items, and Add Item to open the form. Editing an item opens that same form; switching between the two views keeps the current draft until it is saved or cancelled.
+
+Menu List shows the saved order. Drag an item's handle to reorder visible items, including when filters are active. With a keyboard, focus the handle, press Space, use the arrow keys, then press Space to drop. The customer menu groups items by category and may move sold-out items to the bottom, depending on the store setting.
+
+The item form previews its image and orientation. If no item image is provided, the preview uses the saved category default, or a placeholder when none is set.
 
 Under Store Details & Appearance, Sold-out Product Display controls whether unavailable products appear after available products or remain in their saved order. This changes only the customer-facing display; the saved product order stays unchanged. The default is Move to the Bottom.
 
@@ -17,7 +29,7 @@ Store and product descriptions support line breaks, bold, italic, and bullet lis
 
 In Store Details & Appearance, enable Allergen Information and customize its title and disclaimer for the bottom of the customer menu. The setting is off by default. Run `supabase-schema.sql` in the Supabase SQL Editor to add the store settings before saving.
 
-Under Store Details & Appearance, optionally enable Order via Messenger and enter the store's Facebook Page link in the form `https://m.me/YourPage`. Customers can select available items, copy their order summary, and paste it into the Page's Messenger chat. The total is an estimate; the owner confirms the order, availability, delivery or pickup, and payment in chat. No order is sent or saved by QuickServe. If copying fails, customers can press and hold the summary, select all, and copy it manually. Run `supabase-schema.sql` in the Supabase SQL Editor before saving these settings on an existing database.
+Under Store Details & Appearance, optionally enable Order via Messenger and enter the store's Facebook Page link in the form `https://m.me/YourPage`. Customers select items and use Send to Messenger to copy the summary and open the chat, where they paste and send it. The total is an estimate; the owner confirms the order, availability, delivery or pickup, and payment in chat. No order is sent or saved by QuickServe. If copying fails, customers can press and hold the summary, select all, copy it manually, and use the Messenger link shown. Run `supabase-schema.sql` in the Supabase SQL Editor before saving these settings on an existing database.
 
 In Store Details & Appearance, download the store menu QR code as a PNG. It uses the saved URL, not unsaved edits; if the business type, locale, or URL changes, download a new code. Generate printable codes from the published site rather than localhost.
 

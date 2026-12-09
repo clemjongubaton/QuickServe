@@ -1,17 +1,17 @@
 import { useRef, useState } from "react";
-import { Info, Search, UtensilsCrossed } from "lucide-react";
-import { getThemedCategoryImage, normalizeImageUrl } from "../data/cafeStore";
-import ThemedCategoryImage from "../components/ThemedCategoryImage";
-import StoreLogo from "../components/StoreLogo";
+import { Info, Search } from "lucide-react";
+import { normalizeImageUrl } from "../data/cafeStore";
+import MenuItemImage from "../components/MenuItemImage";
+import StoreIdentity from "../components/StoreIdentity";
 import ProductBadge from "../components/ProductBadge";
 import FormattedDescription from "../components/FormattedDescription";
 import HighlightFilter from "../components/HighlightFilter";
-import StyledStoreName from "../components/StyledStoreName";
 import { sortCustomerMenu } from "../data/menuOrder";
 import { formatOrderSummary, getMessengerPageUrl, getOrderItems } from "../data/messengerOrder";
+import { getMenuItemCategoryImage } from "../data/categoryImages";
 import { getFontFamily } from "../lib/googleFonts";
 import useGoogleFont from "../lib/useGoogleFont";
-import { copyTextFromElement } from "../lib/copyText";
+import { copyTextAndOpen } from "../lib/copyText";
 
 export default function CustomerMenu({ cafe, menu }) {
   const [category, setCategory] = useState("All");
@@ -19,6 +19,7 @@ export default function CustomerMenu({ cafe, menu }) {
   const [highlight, setHighlight] = useState("All");
   const [quantities, setQuantities] = useState({});
   const [copyStatus, setCopyStatus] = useState("");
+  const [sendingOrder, setSendingOrder] = useState(false);
   const orderSummaryRef = useRef(null);
 
   const messengerUrl = cafe.messenger_order_enabled ? getMessengerPageUrl(cafe.messenger_page_url ?? "") : "";
@@ -33,22 +34,33 @@ export default function CustomerMenu({ cafe, menu }) {
     setCopyStatus("");
   };
 
-  const copyOrder = async () => {
-    const copied = await copyTextFromElement(orderSummaryRef.current, navigator.clipboard, document);
-    setCopyStatus(copied
-      ? "Order copied! Open Messenger, paste it into the chat, and send."
-      : "Could not copy automatically. Press and hold the order summary, choose Select all, then Copy.");
+  const sendOrder = async () => {
+    setSendingOrder(true);
+    setCopyStatus("");
+    try {
+      const copied = await copyTextAndOpen(
+        orderSummaryRef.current,
+        navigator.clipboard,
+        document,
+        () => window.location.assign(messengerUrl),
+      );
+      setCopyStatus(copied
+        ? "Order copied. Paste it into the Messenger chat and send."
+        : "Could not copy automatically. Press and hold the order summary, choose Select all, then Copy.");
+    } catch {
+      setCopyStatus("Could not open Messenger automatically. Check the order summary and use the link below.");
+    } finally {
+      setSendingOrder(false);
+    }
   };
 
   const primaryColor = cafe.primary_color || "#173B30";
   const accentColor = cafe.accent_color || "#E9C99A";
   const backgroundColor = cafe.background_color || "#F7F4ED";
   const storeNameFontFamily = cafe.store_name_font_family;
-  const storeNameFontSize = Number(cafe.store_name_font_size) || 30;
   const storeNameFontColor = cafe.store_name_font_color || "#FFFFFF";
   const descriptionFontFamily = cafe.description_font_family;
   const descriptionFontSize = Number(cafe.description_font_size) || 14;
-  const logoSize = Number(cafe.logo_size) || 80;
   useGoogleFont(storeNameFontFamily);
   useGoogleFont(descriptionFontFamily);
 
@@ -106,20 +118,7 @@ export default function CustomerMenu({ cafe, menu }) {
 
   const getItemImage = (item) => {
     if (item.image) return normalizeImageUrl(item.image);
-
-    const itemCategories = Array.isArray(item.categories)
-      ? item.categories
-      : (item.category ? [item.category] : []);
-
-    const fallbackCategory = itemCategories.find((name) => cafe.category_images?.[name]) || item.category || itemCategories[0];
-    const categoryImage = cafe.category_images?.[fallbackCategory];
-    return categoryImage
-      ? getThemedCategoryImage(fallbackCategory, categoryImage, {
-          primary: primaryColor,
-          accent: accentColor,
-          background: backgroundColor,
-        })
-      : "";
+    return normalizeImageUrl(getMenuItemCategoryImage(item, cafe.category_images));
   };
 
   const renderMenuCard = (item) => (
@@ -127,18 +126,14 @@ export default function CustomerMenu({ cafe, menu }) {
       key={item.id}
       className="bg-white rounded-2xl overflow-hidden shadow-sm"
     >
-      {getItemImage(item) ? (
-        <ThemedCategoryImage
-          src={getItemImage(item)}
-          theme={{ primary: primaryColor, accent: accentColor, background: backgroundColor }}
-          alt={item.name}
-          className={`w-full ${item.image ? (item.orientation === "portrait" ? "object-contain bg-white p-2" : "object-cover") : "object-scale-down bg-white p-2"} ${item.orientation === "portrait" ? "h-64" : "h-44"} ${item.available ? "" : "grayscale opacity-75"}`}
-        />
-      ) : (
-        <div className={`${item.orientation === "portrait" ? "h-64" : "h-44"} bg-[#E9E3D5] flex items-center justify-center ${item.available ? "" : "grayscale opacity-75"}`}>
-          <UtensilsCrossed size={40} className="text-[#A58D6D]" />
-        </div>
-      )}
+      <MenuItemImage
+        src={getItemImage(item)}
+        hasItemImage={Boolean(item.image)}
+        orientation={item.orientation}
+        available={item.available}
+        theme={{ primary: primaryColor, accent: accentColor, background: backgroundColor }}
+        alt={item.name}
+      />
 
       {!item.available && (
         <div className="bg-[#252A24] px-3 py-1 text-center text-xs font-bold tracking-wide text-white">
@@ -183,12 +178,12 @@ export default function CustomerMenu({ cafe, menu }) {
           <div className="mt-4 flex items-center gap-3">
             {quantities[item.id] > 0 ? (
               <>
-                <button type="button" onClick={() => changeQuantity(item.id, -1)} aria-label={`Remove one ${item.name}`} className="h-10 w-10 rounded-lg border text-lg">−</button>
+                <button type="button" onClick={() => changeQuantity(item.id, -1)} disabled={sendingOrder} aria-label={`Remove one ${item.name}`} className="h-10 w-10 rounded-lg border text-lg disabled:opacity-40">−</button>
                 <span aria-label={`${item.name} quantity`}>{quantities[item.id]}</span>
-                <button type="button" onClick={() => changeQuantity(item.id, 1)} disabled={quantities[item.id] >= 99} aria-label={`Add one ${item.name}`} className="h-10 w-10 rounded-lg border text-lg disabled:opacity-40">+</button>
+                <button type="button" onClick={() => changeQuantity(item.id, 1)} disabled={sendingOrder || quantities[item.id] >= 99} aria-label={`Add one ${item.name}`} className="h-10 w-10 rounded-lg border text-lg disabled:opacity-40">+</button>
               </>
             ) : (
-              <button type="button" onClick={() => changeQuantity(item.id, 1)} className="rounded-lg px-4 py-2 text-sm font-medium text-white" style={{ backgroundColor: primaryColor }}>Add to order</button>
+              <button type="button" onClick={() => changeQuantity(item.id, 1)} disabled={sendingOrder} className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-40" style={{ backgroundColor: primaryColor }}>Add to order</button>
             )}
           </div>
         )}
@@ -199,10 +194,7 @@ export default function CustomerMenu({ cafe, menu }) {
   return (
     <div className="min-h-screen text-[#263B32]" style={{ backgroundColor }}>
       <header className="text-white p-8 text-center" style={{ backgroundColor: primaryColor }}>
-        <StoreLogo url={cafe.logo_url} name={cafe.name} size={logoSize} accentColor={accentColor} shape={cafe.logo_shape} />
-        <h1 className="font-bold" style={{ fontFamily: getFontFamily(storeNameFontFamily), fontSize: `${storeNameFontSize}px`, color: storeNameFontColor }}>
-          <StyledStoreName name={cafe.name} styles={cafe.store_name_styles ?? null} />
-        </h1>
+        <StoreIdentity cafe={cafe} />
         <FormattedDescription
           value={cafe.description}
           className="mt-2"
@@ -258,7 +250,7 @@ export default function CustomerMenu({ cafe, menu }) {
         {messengerUrl && orderItems.length > 0 && (
           <section id="order-summary" aria-labelledby="order-heading" className="mb-6 rounded-xl bg-white p-5 shadow-sm">
             <h2 id="order-heading" className="text-lg font-bold" style={{ color: primaryColor }}>Your order</h2>
-            <p className="mt-1 text-sm text-gray-600">Copy your order, then open Messenger and paste it into the chat. The store will confirm availability and the final total.</p>
+            <p className="mt-1 text-sm text-gray-600">Send to Messenger copies your order and opens the chat. Paste and send it there; the store will confirm availability and the final total.</p>
             <textarea
               ref={orderSummaryRef}
               aria-label="Order summary"
@@ -268,10 +260,10 @@ export default function CustomerMenu({ cafe, menu }) {
               className="mt-3 w-full rounded-lg border p-3 text-sm"
             />
             <div className="mt-3 flex flex-wrap gap-3">
-              <button type="button" onClick={copyOrder} className="rounded-lg px-4 py-2 text-sm font-medium text-white" style={{ backgroundColor: primaryColor }}>Copy order</button>
-              <a href={messengerUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg border px-4 py-2 text-sm font-medium">Open Messenger</a>
+              <button type="button" onClick={sendOrder} disabled={sendingOrder} className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-40" style={{ backgroundColor: primaryColor }}>Send to Messenger</button>
             </div>
             <p role="status" className="mt-2 text-sm text-gray-600">{copyStatus}</p>
+            {copyStatus && <a href={messengerUrl} className="mt-2 inline-block text-sm underline">Open Messenger</a>}
           </section>
         )}
 

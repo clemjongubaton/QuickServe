@@ -39,3 +39,22 @@ label:has(input[type='checkbox']):hover,
 label:has(input[type='radio']):hover {
   cursor: pointer;
 }
+
+.owner-dashboard button:not(:disabled):not([aria-disabled="true"]) {
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.owner-dashboard button:not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(0.96);
+  filter: brightness(0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .owner-dashboard button:not(:disabled):not([aria-disabled="true"]) {
+    transition: none;
+  }
+
+  .owner-dashboard button:not(:disabled):not([aria-disabled="true"]):active {
+    transform: none;
+  }
+}

@@ -19,3 +19,9 @@ export async function copyTextFromElement(element, clipboard, document) {
   element.setSelectionRange(0, element.value.length);
   return false;
 }
+
+export async function copyTextAndOpen(element, clipboard, document, open) {
+  const copied = await copyTextFromElement(element, clipboard, document);
+  if (copied) open();
+  return copied;
+}
