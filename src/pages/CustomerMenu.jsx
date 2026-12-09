@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Info, Search, UtensilsCrossed } from "lucide-react";
 import { getThemedCategoryImage, normalizeImageUrl } from "../data/cafeStore";
 import ThemedCategoryImage from "../components/ThemedCategoryImage";
@@ -8,13 +8,37 @@ import FormattedDescription from "../components/FormattedDescription";
 import HighlightFilter from "../components/HighlightFilter";
 import StyledStoreName from "../components/StyledStoreName";
 import { sortCustomerMenu } from "../data/menuOrder";
+import { formatOrderSummary, getMessengerPageUrl, getOrderItems } from "../data/messengerOrder";
 import { getFontFamily } from "../lib/googleFonts";
 import useGoogleFont from "../lib/useGoogleFont";
+import { copyTextFromElement } from "../lib/copyText";
 
 export default function CustomerMenu({ cafe, menu }) {
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [highlight, setHighlight] = useState("All");
+  const [quantities, setQuantities] = useState({});
+  const [copyStatus, setCopyStatus] = useState("");
+  const orderSummaryRef = useRef(null);
+
+  const messengerUrl = cafe.messenger_order_enabled ? getMessengerPageUrl(cafe.messenger_page_url ?? "") : "";
+  const orderItems = getOrderItems(menu, quantities);
+  const orderSummary = formatOrderSummary(cafe.name, orderItems);
+
+  const changeQuantity = (id, change) => {
+    setQuantities((current) => ({
+      ...current,
+      [id]: Math.max(0, Math.min(99, (current[id] || 0) + change)),
+    }));
+    setCopyStatus("");
+  };
+
+  const copyOrder = async () => {
+    const copied = await copyTextFromElement(orderSummaryRef.current, navigator.clipboard, document);
+    setCopyStatus(copied
+      ? "Order copied! Open Messenger, paste it into the chat, and send."
+      : "Could not copy automatically. Press and hold the order summary, choose Select all, then Copy.");
+  };
 
   const primaryColor = cafe.primary_color || "#173B30";
   const accentColor = cafe.accent_color || "#E9C99A";
@@ -155,6 +179,19 @@ export default function CustomerMenu({ cafe, menu }) {
         )}
 
         {item.available && <p className="text-xs mt-4 font-medium text-green-700">Available</p>}
+        {messengerUrl && item.available && (
+          <div className="mt-4 flex items-center gap-3">
+            {quantities[item.id] > 0 ? (
+              <>
+                <button type="button" onClick={() => changeQuantity(item.id, -1)} aria-label={`Remove one ${item.name}`} className="h-10 w-10 rounded-lg border text-lg">−</button>
+                <span aria-label={`${item.name} quantity`}>{quantities[item.id]}</span>
+                <button type="button" onClick={() => changeQuantity(item.id, 1)} disabled={quantities[item.id] >= 99} aria-label={`Add one ${item.name}`} className="h-10 w-10 rounded-lg border text-lg disabled:opacity-40">+</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => changeQuantity(item.id, 1)} className="rounded-lg px-4 py-2 text-sm font-medium text-white" style={{ backgroundColor: primaryColor }}>Add to order</button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -218,6 +255,26 @@ export default function CustomerMenu({ cafe, menu }) {
           ))}
         </div>
 
+        {messengerUrl && orderItems.length > 0 && (
+          <section id="order-summary" aria-labelledby="order-heading" className="mb-6 rounded-xl bg-white p-5 shadow-sm">
+            <h2 id="order-heading" className="text-lg font-bold" style={{ color: primaryColor }}>Your order</h2>
+            <p className="mt-1 text-sm text-gray-600">Copy your order, then open Messenger and paste it into the chat. The store will confirm availability and the final total.</p>
+            <textarea
+              ref={orderSummaryRef}
+              aria-label="Order summary"
+              readOnly
+              value={orderSummary}
+              rows={Math.min(12, orderItems.length + 5)}
+              className="mt-3 w-full rounded-lg border p-3 text-sm"
+            />
+            <div className="mt-3 flex flex-wrap gap-3">
+              <button type="button" onClick={copyOrder} className="rounded-lg px-4 py-2 text-sm font-medium text-white" style={{ backgroundColor: primaryColor }}>Copy order</button>
+              <a href={messengerUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg border px-4 py-2 text-sm font-medium">Open Messenger</a>
+            </div>
+            <p role="status" className="mt-2 text-sm text-gray-600">{copyStatus}</p>
+          </section>
+        )}
+
         <h2 className="text-xl font-bold mb-4" style={{ color: primaryColor }}>
           Our Menu
         </h2>
@@ -263,6 +320,13 @@ export default function CustomerMenu({ cafe, menu }) {
           phquickserve@gmail.com
         </a>
       </footer>
+      {messengerUrl && orderItems.length > 0 && (
+        <div className="sticky bottom-4 flex justify-center px-4">
+          <a href="#order-summary" className="rounded-full px-6 py-3 text-sm font-bold text-white shadow-lg" style={{ backgroundColor: primaryColor }}>
+            View order ({orderItems.reduce((sum, item) => sum + item.quantity, 0)})
+          </a>
+        </div>
+      )}
     </div>
   );
 }

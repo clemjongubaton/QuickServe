@@ -11,6 +11,7 @@ import HighlightFilter from "../components/HighlightFilter";
 import StyledStoreName from "../components/StyledStoreName";
 import { isStoreNameStyled, rebaseStoreNameStyles, toggleStoreNameStyle, trimStoreNameStyles } from "../data/storeNameStyles";
 import { createStoreMenuUrl } from "../data/storeMenuUrl";
+import { getMessengerPageUrl } from "../data/messengerOrder";
 import StoreQrCode from "../components/StoreQrCode";
 import { DEFAULT_FONT, GOOGLE_FONT_PREFIX, getFontFamily, getGoogleFontName } from "../lib/googleFonts";
 import useGoogleFont from "../lib/useGoogleFont";
@@ -140,6 +141,8 @@ export default function OwnerDashboard({
     allergen_information_enabled: cafe.allergen_information_enabled ?? false,
     allergen_information_title: cafe.allergen_information_title ?? "Allergen Information",
     allergen_information: cafe.allergen_information ?? defaultAllergenInformation,
+    messenger_order_enabled: cafe.messenger_order_enabled ?? false,
+    messenger_page_url: cafe.messenger_page_url ?? "",
     business_type: cafe.business_type || "cafe",
     locale: cafe.locale || "",
     categories: cafe.categories || ["All", "Coffee", "Non-Coffee", "Pastries"],
@@ -176,6 +179,8 @@ export default function OwnerDashboard({
       allergen_information_enabled: cafe.allergen_information_enabled ?? false,
       allergen_information_title: cafe.allergen_information_title ?? "Allergen Information",
       allergen_information: cafe.allergen_information ?? defaultAllergenInformation,
+      messenger_order_enabled: cafe.messenger_order_enabled ?? false,
+      messenger_page_url: cafe.messenger_page_url ?? "",
       business_type: cafe.business_type || "cafe",
       locale: cafe.locale || "",
       categories: cafe.categories || ["All", "Coffee", "Non-Coffee", "Pastries"],
@@ -272,6 +277,11 @@ export default function OwnerDashboard({
       showToast("Enter an allergen information title or disable it before saving.", "error");
       return;
     }
+    const messengerPageUrl = getMessengerPageUrl(theme.messenger_page_url);
+    if ((theme.messenger_order_enabled || theme.messenger_page_url.trim()) && !messengerPageUrl) {
+      showToast("Enter a valid Facebook Page link, such as https://m.me/YourPage.", "error");
+      return;
+    }
     if ((theme.store_name_font_family !== (cafe.store_name_font_family || DEFAULT_FONT) && storeNameFontStatus !== "loaded")
       || (theme.description_font_family !== (cafe.description_font_family || DEFAULT_FONT) && descriptionFontStatus !== "loaded")) {
       showToast("Check that both Google Fonts have loaded before saving.", "error");
@@ -286,6 +296,7 @@ export default function OwnerDashboard({
         slug: normalizedSlug,
         description: theme.description.trim(),
         logo_url: (theme.logo_url || "").trim(),
+        messenger_page_url: messengerPageUrl,
         locale: slugify(theme.locale),
         categories: theme.categories,
       });
@@ -896,6 +907,29 @@ export default function OwnerDashboard({
                     className="mt-2 block w-full rounded-lg border p-3 font-normal"
                   />
                 </label>
+              </fieldset>
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">Order via Messenger</legend>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={theme.messenger_order_enabled}
+                    onChange={(event) => setTheme({ ...theme, messenger_order_enabled: event.target.checked })}
+                    className="accent-[#173B30]"
+                  />
+                  Enable ordering via Messenger
+                </label>
+                <label className="mt-3 block text-sm font-medium">
+                  Facebook Page Messenger link
+                  <input
+                    type="url"
+                    value={theme.messenger_page_url}
+                    onChange={(event) => setTheme({ ...theme, messenger_page_url: event.target.value })}
+                    placeholder="https://m.me/YourPage"
+                    className="mt-2 block h-12 w-full rounded-lg border px-3 font-normal"
+                  />
+                </label>
+                <p className="mt-2 text-xs text-gray-500">Customers copy their order and send it to your Page in Messenger. Confirm orders and payment in chat.</p>
               </fieldset>
               <label className="text-sm font-medium sm:col-span-2">
                 Sold-out Product Display

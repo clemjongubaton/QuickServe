@@ -15,6 +15,8 @@ create table if not exists public.cafes (
   allergen_information_enabled boolean not null default false,
   allergen_information_title text not null default 'Allergen Information',
   allergen_information text not null default 'Please inform our staff if you have any food allergies or dietary restrictions. Some products may contain or come into contact with allergens. Please ask our staff for specific ingredient and allergen information.',
+  messenger_order_enabled boolean not null default false,
+  messenger_page_url text not null default '',
   business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe')),
   locale text not null default '',
   is_active boolean not null default true,
@@ -79,6 +81,12 @@ alter table public.cafes
 
 alter table public.cafes
   add column if not exists allergen_information text not null default 'Please inform our staff if you have any food allergies or dietary restrictions. Some products may contain or come into contact with allergens. Please ask our staff for specific ingredient and allergen information.';
+
+alter table public.cafes
+  add column if not exists messenger_order_enabled boolean not null default false;
+
+alter table public.cafes
+  add column if not exists messenger_page_url text not null default '';
 
 alter table public.cafes
   add column if not exists store_name_font_family text not null default 'Inter, system-ui, sans-serif';

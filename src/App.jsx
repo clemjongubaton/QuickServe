@@ -66,7 +66,7 @@ function CustomerRoute({ businessTypeOverride }) {
   if (loading) return <div className="min-h-screen flex items-center justify-center">Loading menu...</div>;
   if (!cafe) return <NotFound />;
 
-  return <CustomerMenu cafe={cafe} menu={menu} />;
+  return <CustomerMenu key={cafe.id} cafe={cafe} menu={menu} />;
 }
 
 function AppContent() {

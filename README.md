@@ -17,6 +17,8 @@ Store and product descriptions support line breaks, bold, italic, and bullet lis
 
 In Store Details & Appearance, enable Allergen Information and customize its title and disclaimer for the bottom of the customer menu. The setting is off by default. Run `supabase-schema.sql` in the Supabase SQL Editor to add the store settings before saving.
 
+Under Store Details & Appearance, optionally enable Order via Messenger and enter the store's Facebook Page link in the form `https://m.me/YourPage`. Customers can select available items, copy their order summary, and paste it into the Page's Messenger chat. The total is an estimate; the owner confirms the order, availability, delivery or pickup, and payment in chat. No order is sent or saved by QuickServe. If copying fails, customers can press and hold the summary, select all, and copy it manually. Run `supabase-schema.sql` in the Supabase SQL Editor before saving these settings on an existing database.
+
 In Store Details & Appearance, download the store menu QR code as a PNG. It uses the saved URL, not unsaved edits; if the business type, locale, or URL changes, download a new code. Generate printable codes from the published site rather than localhost.
 
 ## Admin access
