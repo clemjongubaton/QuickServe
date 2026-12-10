@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { Info, Search } from "lucide-react";
 import { normalizeImageUrl } from "../data/cafeStore";
-import MenuItemImage from "../components/MenuItemImage";
+import ItemImageGallery from "../components/ItemImageGallery";
+import { getItemImages } from "../data/menuImages";
 import StoreIdentity from "../components/StoreIdentity";
 import ProductBadge from "../components/ProductBadge";
 import FormattedDescription from "../components/FormattedDescription";
@@ -146,8 +147,8 @@ export default function CustomerMenu({ cafe, menu }) {
       key={item.id}
       className="bg-white rounded-2xl overflow-hidden shadow-sm"
     >
-      <MenuItemImage
-        src={getItemImage(item)}
+      <ItemImageGallery
+        images={item.image ? getItemImages(item).map(normalizeImageUrl) : [getItemImage(item)]}
         hasItemImage={Boolean(item.image)}
         orientation={item.orientation}
         available={item.available}

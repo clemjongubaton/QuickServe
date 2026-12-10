@@ -80,3 +80,13 @@ test("shows only highlight filters used by at least one item", () => {
   assert.match(marked, /aria-pressed/);
   assert.doesNotMatch(marked.replace(/<span[^>]*>[^<]*(BEST|Best)[^<]*<\/span>/g, ""), /MUST TRY/i);
 });
+
+test("shows an image gallery only for items with extra images", () => {
+  const cafe = { name: "Test Store", categories: ["All", "Toys"] };
+  const item = { id: "1", name: "Robot", category: "Toys", categories: ["Toys"], price: 100, available: true, image: "https://example.com/a.jpg" };
+  const render = (menu) => renderToStaticMarkup(createElement(CustomerMenu, { cafe, menu }));
+  assert.doesNotMatch(render([item]), /Image 1 of/);
+  const gallery = render([{ ...item, extra_images: ["https://example.com/b.jpg"] }]);
+  assert.match(gallery, /Image 2 of 2/);
+  assert.match(gallery, /b\.jpg/);
+});

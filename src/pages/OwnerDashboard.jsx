@@ -19,6 +19,8 @@ import { getMessengerPageUrl } from "../data/messengerOrder";
 import { getMissingImagesForSave, getMenuItemCategoryImage } from "../data/categoryImages";
 import { moveMenuItem, sortCustomerMenu } from "../data/menuOrder";
 import { getItemVariants, nextVariantId, normalizeVariants } from "../data/menuVariants";
+import { MAX_EXTRA_IMAGES, getExtraImages, normalizeExtraImages } from "../data/menuImages";
+import ImageUploadButton from "../components/ImageUploadButton";
 import StoreQrCode from "../components/StoreQrCode";
 import { DEFAULT_FONT, GOOGLE_FONT_PREFIX, getFontFamily, getGoogleFontName } from "../lib/googleFonts";
 import useGoogleFont from "../lib/useGoogleFont";
@@ -30,6 +32,7 @@ const emptyForm = {
   price: "",
   variants: [],
   image: "",
+  extra_images: [],
   orientation: "portrait",
   sort_order: 0,
   available: true,
@@ -247,12 +250,13 @@ export default function OwnerDashboard({
       return;
     }
     const variants = result.variants;
+    const extraImages = normalizeExtraImages(form.extra_images, normalizeImageUrl);
     const price = variants.length ? Math.min(...variants.map((variant) => variant.price)) : Number(form.price);
 
     if (editingId !== null) {
       setMenu(menu.map((item) =>
         item.id === editingId
-          ? { ...form, id: editingId, price, variants, image: normalizeImageUrl(form.image) }
+          ? { ...form, id: editingId, price, variants, image: normalizeImageUrl(form.image), extra_images: extraImages }
           : item
       ));
     } else {
@@ -265,6 +269,7 @@ export default function OwnerDashboard({
           variants,
           category: form.categories[0],
           image: normalizeImageUrl(form.image),
+          extra_images: extraImages,
         },
       ]);
     }
@@ -296,6 +301,7 @@ export default function OwnerDashboard({
       categories,
       category: categories[0] || item.category || "",
       price: String(item.price),
+      extra_images: getExtraImages(item),
       variants: getItemVariants(item).map((variant) => ({ ...variant, price: String(variant.price) })),
     });
     setEditingId(item.id);
@@ -627,13 +633,45 @@ export default function OwnerDashboard({
                 />
               )}
 
-              <input
-                name="image"
-                placeholder="Image URL (optional)"
-                value={form.image}
-                onChange={updateField}
-                className="border rounded-lg p-3 w-full"
-              />
+              <div className="space-y-2">
+                <input
+                  name="image"
+                  placeholder="Image URL (optional)"
+                  value={form.image}
+                  onChange={updateField}
+                  className="border rounded-lg p-3 w-full"
+                />
+                <ImageUploadButton label="Or upload an image" onUploaded={(url) => setForm((current) => ({ ...current, image: url }))} />
+              </div>
+
+              <fieldset className="rounded-lg border p-4 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">More images (optional, up to {MAX_EXTRA_IMAGES})</legend>
+                <p className="text-xs text-gray-500">Customers can swipe through these after the main image.</p>
+                <div className="mt-3 space-y-2">
+                  {form.extra_images.map((url, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <input
+                        type="url"
+                        aria-label={`Extra image ${index + 1} URL`}
+                        value={url}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setForm((current) => ({ ...current, extra_images: current.extra_images.map((entry, i) => i === index ? value : entry) }));
+                        }}
+                        placeholder="Image URL"
+                        className="h-11 min-w-0 flex-1 rounded-lg border px-3 text-sm"
+                      />
+                      <button type="button" onClick={() => setForm((current) => ({ ...current, extra_images: current.extra_images.filter((_, i) => i !== index) }))} aria-label={`Remove extra image ${index + 1}`} className="h-11 rounded-lg border px-3 text-sm text-red-600">Remove</button>
+                    </div>
+                  ))}
+                </div>
+                {form.extra_images.length < MAX_EXTRA_IMAGES && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setForm((current) => ({ ...current, extra_images: [...current.extra_images, ""] }))} className="rounded-lg border px-3 py-2 text-sm font-medium">Add image URL</button>
+                    <ImageUploadButton label="Upload another image" onUploaded={(url) => setForm((current) => ({ ...current, extra_images: [...current.extra_images.filter(Boolean), url].slice(0, MAX_EXTRA_IMAGES) }))} />
+                  </div>
+                )}
+              </fieldset>
 
               <fieldset className="rounded-lg border p-4 sm:col-span-2">
                 <legend className="px-1 text-sm font-medium">Variants (optional)</legend>
@@ -1013,6 +1051,9 @@ export default function OwnerDashboard({
                     <input type="url" value={theme.logo_url} onChange={(event) => setTheme({ ...theme, logo_url: event.target.value })} placeholder="https://example.com/logo.png" className="mt-2 h-12 w-full rounded-lg border px-3" />
                     <span className="mt-1 block text-xs font-normal text-gray-500">If empty, a default icon is shown when the logo is visible.</span>
                   </label>
+                  <div className="sm:col-span-2">
+                    <ImageUploadButton label="Or upload a logo" maxSize={512} onUploaded={(url) => setTheme((current) => ({ ...current, logo_url: url }))} />
+                  </div>
                   <label className="text-sm font-medium">
                     Logo position
                     <select value={theme.logo_position} onChange={(event) => setTheme({ ...theme, logo_position: event.target.value })} className="mt-2 h-12 w-full rounded-lg border bg-white px-3">

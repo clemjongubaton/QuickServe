@@ -35,6 +35,10 @@ Under Store Details & Appearance, optionally enable Order via Messenger and ente
 
 In Store Details & Appearance, download the store menu QR code as a PNG. It uses the saved URL, not unsaved edits; if the business type, locale, or URL changes, download a new code. Generate printable codes from the published site rather than localhost.
 
+## Image uploads
+
+Owners can upload item images and logos instead of pasting a URL. The browser resizes them (640px for items, 512px for logos) and converts them to WebP before uploading to the public `store-images` Supabase Storage bucket, which keeps files small and menus fast. Each owner can only write to their own folder. Run `supabase-schema.sql` in the Supabase SQL Editor to create the bucket and policies. After a successful save, uploaded images that are no longer used by any menu item, logo, or category image are deleted from the bucket (best effort). Images from external links are never touched.
+
 ## Admin access
 
 Run `supabase-schema.sql` in the Supabase SQL Editor to add admin access controls and menu validity dates. Create the admin account in Supabase Authentication, then add its user ID to the private admin allow-list from the SQL Editor:

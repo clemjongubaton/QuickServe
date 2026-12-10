@@ -39,6 +39,7 @@ create table if not exists public.menu_items (
   variants jsonb not null default '[]'::jsonb check (jsonb_typeof(variants) = 'array'),
   available boolean not null default true,
   image text default '',
+  extra_images jsonb not null default '[]'::jsonb check (jsonb_typeof(extra_images) = 'array'),
   orientation text not null default 'portrait' check (orientation in ('landscape', 'portrait')),
   sort_order integer not null default 0,
   bestseller boolean not null default false,
@@ -52,6 +53,9 @@ alter table public.menu_items
 
 alter table public.menu_items
   add column if not exists variants jsonb not null default '[]'::jsonb check (jsonb_typeof(variants) = 'array');
+
+alter table public.menu_items
+  add column if not exists extra_images jsonb not null default '[]'::jsonb check (jsonb_typeof(extra_images) = 'array');
 
 alter table public.menu_items
   add column if not exists sort_order integer not null default 0;
@@ -401,3 +405,27 @@ begin
   end if;
 end;
 $$;
+
+-- Store image uploads (compressed in the browser before upload)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('store-images', 'store-images', true, 1048576, array['image/webp'])
+on conflict (id) do update
+  set public = true,
+      file_size_limit = 1048576,
+      allowed_mime_types = array['image/webp'];
+
+drop policy if exists "Owners can upload store images" on storage.objects;
+drop policy if exists "Owners can update store images" on storage.objects;
+drop policy if exists "Owners can delete store images" on storage.objects;
+
+create policy "Owners can upload store images"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'store-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "Owners can update store images"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'store-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy "Owners can delete store images"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'store-images' and (storage.foldername(name))[1] = auth.uid()::text);

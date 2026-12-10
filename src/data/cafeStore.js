@@ -1,5 +1,8 @@
 import { initialCafe, initialMenu } from "./menu";
+import { normalizeExtraImages } from "./menuImages";
 import { supabase } from "../lib/supabase";
+import { STORE_IMAGE_BUCKET } from "../lib/imageUpload";
+import { collectImageUrls, findRemovedStorePaths } from "./storeImageCleanup";
 
 const CAFES_KEY = "quickserve-cafes";
 const OWNERS_KEY = "quickserve-owners";
@@ -199,7 +202,7 @@ export function normalizeImageUrl(value) {
       }
 
       if (fileId) {
-        return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
+        return `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`;
       }
     }
 
@@ -240,7 +243,28 @@ export async function getCafeMenu(cafeId) {
   }));
 }
 
+async function getUsedImageUrls(cafeId) {
+  const [{ data: menuRows, error: menuError }, { data: cafe, error: cafeError }] = await Promise.all([
+    supabase.from("menu_items").select("image, extra_images").eq("cafe_id", cafeId),
+    supabase.from("cafes").select("logo_url, category_images").eq("id", cafeId).maybeSingle(),
+  ]);
+  if (menuError || cafeError) throw new Error((menuError || cafeError).message);
+  return collectImageUrls(menuRows, cafe);
+}
+
+// Best effort: a cleanup failure must never fail a save that already succeeded.
+async function removeUnusedStoreImages(cafeId, before) {
+  try {
+    const prefix = supabase.storage.from(STORE_IMAGE_BUCKET).getPublicUrl("").data.publicUrl;
+    const paths = findRemovedStorePaths(before, await getUsedImageUrls(cafeId), prefix);
+    if (paths.length) await supabase.storage.from(STORE_IMAGE_BUCKET).remove(paths);
+  } catch {
+    // Orphaned files only cost storage space.
+  }
+}
+
 export async function saveCafeMenu(cafeId, menu) {
+  const usedBefore = await getUsedImageUrls(cafeId).catch(() => null);
   const rows = menu.map((item) => ({
     id: String(item.id),
     cafe_id: cafeId,
@@ -252,6 +276,7 @@ export async function saveCafeMenu(cafeId, menu) {
     variants: Array.isArray(item.variants) ? item.variants : [],
     available: item.available,
     image: normalizeImageUrl(item.image),
+    extra_images: normalizeExtraImages(Array.isArray(item.extra_images) ? item.extra_images : [], normalizeImageUrl),
     orientation: item.orientation || "portrait",
     sort_order: Number(item.sort_order || 0),
     bestseller: Boolean(item.bestseller),
@@ -275,6 +300,8 @@ export async function saveCafeMenu(cafeId, menu) {
 
     if (deleteError) throw new Error(deleteError.message);
   }
+
+  if (usedBefore) await removeUnusedStoreImages(cafeId, usedBefore);
 }
 
 export async function getCafeById(cafeId) {
@@ -300,6 +327,7 @@ export async function getOwnerCafe(ownerId) {
 }
 
 export async function updateCafeProfile(cafeId, profile) {
+  const usedBefore = await getUsedImageUrls(cafeId).catch(() => null);
   const { data, error } = await supabase
     .from("cafes")
     .update(profile)
@@ -308,6 +336,7 @@ export async function updateCafeProfile(cafeId, profile) {
     .single();
 
   if (error) throw new Error(error.message);
+  if (usedBefore) await removeUnusedStoreImages(cafeId, usedBefore);
   return data;
 }
 

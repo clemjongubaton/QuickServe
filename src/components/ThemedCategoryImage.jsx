@@ -123,5 +123,5 @@ export default function ThemedCategoryImage({ src, theme = {}, alt = "", classNa
     };
   }, [src, primary, accent, background]);
 
-  return <img src={resolvedSrc} alt={alt} className={className} onError={onError} onLoad={onLoad} />;
+  return <img src={resolvedSrc} alt={alt} className={className} loading="lazy" decoding="async" onError={onError} onLoad={onLoad} />;
 }
