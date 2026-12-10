@@ -68,3 +68,15 @@ test("shows variant prices without ordering and requires a selection when orderi
   assert.match(orderHtml, /<option value="" selected="">Select a variant<\/option>/);
   assert.match(orderHtml, /<button[^>]*disabled=""[^>]*>Add to order<\/button>/);
 });
+
+test("shows only highlight filters used by at least one item", () => {
+  const cafe = { name: "Test Store", categories: ["All", "Toys"] };
+  const item = { id: "1", name: "Robot", category: "Toys", categories: ["Toys"], price: 100, available: true };
+  const render = (menu) => renderToStaticMarkup(createElement(CustomerMenu, { cafe, menu }));
+  const plain = render([item]);
+  assert.doesNotMatch(plain, /aria-pressed/);
+  assert.doesNotMatch(plain, /Bestseller|BEST SELLER|MUST TRY/i);
+  const marked = render([{ ...item, bestseller: true }]);
+  assert.match(marked, /aria-pressed/);
+  assert.doesNotMatch(marked.replace(/<span[^>]*>[^<]*(BEST|Best)[^<]*<\/span>/g, ""), /MUST TRY/i);
+});

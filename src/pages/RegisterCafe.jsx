@@ -153,6 +153,9 @@ export default function RegisterCafe() {
                 <option value="bar_and_restaurant">Bar and Restaurant</option>
                 <option value="cafe_and_bar">Cafe and Bar</option>
                 <option value="bar_and_cafe">Bar and Cafe</option>
+                <option value="store">Store</option>
+                <option value="shop">Shop</option>
+                <option value="hobby_shop">Hobby Shop</option>
               </select>
             </label>
 

@@ -81,6 +81,7 @@ const presetCategoryImages = {
   Milk: `${import.meta.env.BASE_URL}category-milk.svg`,
   Gravel: `${import.meta.env.BASE_URL}category-gravel.svg`,
   Sand: `${import.meta.env.BASE_URL}category-sand.svg`,
+  Toys: `${import.meta.env.BASE_URL}category-toys.svg`,
 };
 
 function FontSelector({ label, value, onChange, status }) {
@@ -499,6 +500,9 @@ export default function OwnerDashboard({
     bar_and_restaurant: "Bar and Restaurant",
     cafe_and_bar: "Cafe and Bar",
     bar_and_cafe: "Bar and Cafe",
+    store: "Store",
+    shop: "Shop",
+    hobby_shop: "Hobby Shop",
   };
 
   const businessLabel = businessTypeLabels[theme.business_type] || businessTypeLabels[cafe.business_type] || "Business";
@@ -866,6 +870,9 @@ export default function OwnerDashboard({
                       <option value="bar_and_restaurant">Bar and Restaurant</option>
                       <option value="cafe_and_bar">Cafe and Bar</option>
                       <option value="bar_and_cafe">Bar and Cafe</option>
+                      <option value="store">Store</option>
+                      <option value="shop">Shop</option>
+                      <option value="hobby_shop">Hobby Shop</option>
                     </select>
                   </label>
                   <label className="text-sm font-medium">

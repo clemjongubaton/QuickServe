@@ -99,6 +99,13 @@ export default function CustomerMenu({ cafe, menu }) {
         return false;
       });
 
+  const highlightFilters = [
+    "All",
+    ...(menu.some((item) => item.is_new) ? ["New"] : []),
+    ...(menu.some((item) => item.bestseller) ? ["Bestseller"] : []),
+    ...(menu.some((item) => item.recommended) ? ["Recommended"] : []),
+  ];
+
   const filteredMenu = highlightedMenu.length > 0
     ? highlightedMenu
     : baseFilteredMenu;
@@ -277,8 +284,8 @@ export default function CustomerMenu({ cafe, menu }) {
           ))}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto p-1 pb-3">
-          {["All", ...(menu.some((item) => item.is_new) ? ["New"] : []), "Bestseller", "Recommended"].map((filter) => (
+        {highlightFilters.length > 1 && <div className="flex gap-2 overflow-x-auto p-1 pb-3">
+          {highlightFilters.map((filter) => (
             <HighlightFilter
               key={filter}
               filter={filter}
@@ -289,7 +296,7 @@ export default function CustomerMenu({ cafe, menu }) {
               activeTextColor={storeNameFontColor}
             />
           ))}
-        </div>
+        </div>}
 
         {messengerUrl && orderItems.length > 0 && (
           <section id="order-summary" aria-labelledby="order-heading" className="mb-6 rounded-xl bg-white p-5 shadow-sm">

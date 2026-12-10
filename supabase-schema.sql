@@ -20,7 +20,7 @@ create table if not exists public.cafes (
   allergen_information text not null default 'Please inform our staff if you have any food allergies or dietary restrictions. Some products may contain or come into contact with allergens. Please ask our staff for specific ingredient and allergen information.',
   messenger_order_enabled boolean not null default false,
   messenger_page_url text not null default '',
-  business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe')),
+  business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe', 'store', 'shop', 'hobby_shop')),
   locale text not null default '',
   is_active boolean not null default true,
   menu_starts_on date,
@@ -142,14 +142,14 @@ alter table public.cafes
   add constraint cafes_logo_shape_check check (logo_shape in ('circle', 'rounded', 'original', 'fit', 'circle_fit', 'rounded_fit'));
 
 alter table public.cafes
-  add column if not exists business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe'));
+  add column if not exists business_type text not null default 'cafe' check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe', 'store', 'shop', 'hobby_shop'));
 
 alter table public.cafes
   drop constraint if exists cafes_business_type_check;
 
 alter table public.cafes
   add constraint cafes_business_type_check
-  check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe'));
+  check (business_type in ('cafe', 'restaurant', 'bar', 'bar_and_restaurant', 'cafe_and_bar', 'bar_and_cafe', 'store', 'shop', 'hobby_shop'));
 
 alter table public.cafes
   add column if not exists locale text not null default '';
