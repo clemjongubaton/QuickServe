@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { uploadStoreImage } from "../lib/imageUpload";
 
-export default function ImageUploadButton({ onUploaded, maxSize = 640, label = "Upload image" }) {
+export default function ImageUploadButton({ onUploaded, maxSize = 512, label = "Upload image" }) {
   const inputRef = useRef(null);
   const [status, setStatus] = useState({ busy: false, error: "" });
 

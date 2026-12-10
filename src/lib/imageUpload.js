@@ -8,7 +8,7 @@ export function fitWithin(width, height, maxSize) {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-export async function compressImage(file, { maxSize = 640, quality = 0.7 } = {}) {
+export async function compressImage(file, { maxSize = 512, quality = 0.6 } = {}) {
   if (!file?.type?.startsWith("image/") || file.type === "image/svg+xml") {
     throw new Error("Choose a JPG, PNG or WebP image.");
   }

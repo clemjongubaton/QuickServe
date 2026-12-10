@@ -37,7 +37,7 @@ In Store Details & Appearance, download the store menu QR code as a PNG. It uses
 
 ## Image uploads
 
-Owners can upload item images and logos instead of pasting a URL. The browser resizes them (640px for items, 512px for logos) and converts them to WebP before uploading to the public `store-images` Supabase Storage bucket, which keeps files small and menus fast. Each owner can only write to their own folder. Run `supabase-schema.sql` in the Supabase SQL Editor to create the bucket and policies. After a successful save, uploaded images that are no longer used by any menu item, logo, or category image are deleted from the bucket (best effort). Images from external links are never touched.
+Owners can upload item images and logos instead of pasting a URL. The browser resizes them (512px for items and logos) and converts them to WebP before uploading to the public `store-images` Supabase Storage bucket, which keeps files small and menus fast. Each owner can only write to their own folder. Run `supabase-schema.sql` in the Supabase SQL Editor to create the bucket and policies. After a successful save, uploaded images that are no longer used by any menu item, logo, or category image are deleted from the bucket (best effort). Images from external links are never touched.
 
 ## Admin access
 
