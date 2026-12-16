@@ -1,5 +1,27 @@
 # React + Vite
 
+## Store visit analytics
+
+Production builds load Google Tag Manager container `GTM-NRLH9FWF`. When an active
+customer store and its menu load successfully, the app pushes a `store_page_view`
+event to the data layer. The `store_page_location` variable contains the origin
+and store path, without query parameters. Development mode does not send events.
+
+In GTM, create a Data Layer Variable named `store_page_location` and a Custom Event
+trigger for `store_page_view`. Create a Google tag for GA4 measurement ID
+`G-0EY7L4PRSD`, set `send_page_view` to `false` in its configuration settings,
+and configure it to fire before a GA4 Event tag using tag sequencing. Configure
+that event tag with event name `page_view`, event parameter `page_location` set to
+the data layer variable, and the custom event trigger. Publish the container.
+Disable GA4 enhanced measurement's history-based page changes and any other
+automatic page-view tags to prevent duplicate counts. Verify initial visits and
+store-to-store navigation with GTM Preview and GA4 DebugView.
+
+GA4 reports page views by store path; users and sessions are estimates and may be
+affected by browser settings and ad blockers. This integration does not provide a
+consent banner or set consent mode. Configure consent and a privacy notice as
+appropriate before publishing analytics tags.
+
 ## Store fonts
 
 In the owner dashboard under Store Details & Appearance, choose an existing font or select Google Fonts and enter the exact family name from https://fonts.google.com/. Store name and description fonts and colors can be configured independently. The preview shows the selected fonts; wait for them to load before saving. Google Fonts requires an internet connection and sends requests to Google for visitors viewing a menu that uses one.

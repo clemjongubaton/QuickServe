@@ -9,6 +9,7 @@ import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
 import NotFound from "./pages/NotFound";
 import { supabase } from "./lib/supabase";
+import { trackStoreView } from "./lib/analytics";
 import { ToastProvider, useToast } from "./components/Toast";
 
 import { initialCafe, initialMenu } from "./data/menu";
@@ -29,6 +30,7 @@ function CustomerRoute({ businessTypeOverride }) {
 
   useEffect(() => {
     let active = true;
+    const pathname = window.location.pathname;
 
     async function load() {
       try {
@@ -52,6 +54,13 @@ function CustomerRoute({ businessTypeOverride }) {
         if (!active) return;
         setCafe(foundCafe);
         setMenu(foundMenu);
+        if (import.meta.env.PROD) {
+          try {
+            trackStoreView(pathname);
+          } catch (error) {
+            console.error("Could not record store view:", error);
+          }
+        }
       } catch {
         if (active) setCafe(null);
       } finally {
