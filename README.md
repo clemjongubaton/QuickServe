@@ -2,7 +2,7 @@
 
 ## Store visit analytics
 
-Production builds load Google Tag Manager container `GTM-NRLH9FWF`. When an active
+Production builds load Google Tag Manager container `GTM-PPPJ2MMC`. When an active
 customer store and its menu load successfully, the app pushes a `store_page_view`
 event to the data layer. The `store_page_location` variable contains the origin
 and store path, without query parameters. Development mode does not send events.
