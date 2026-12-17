@@ -56,6 +56,22 @@ test("keeps the default icon for an empty logo URL unless the logo is hidden", (
   assert.doesNotMatch(render({ logo_url: "", show_logo: false }), /lucide-coffee/);
 });
 
+test("removes the logo's bottom margin when the store name is hidden", () => {
+  for (const options of [
+    { logo_shape: "circle" },
+    { logo_shape: "original" },
+    { logo_shape: "fit" },
+    { logo_url: "" },
+  ]) {
+    for (const logo_position of ["above", "below"]) {
+      assert.match(render({ ...options, logo_position }), /\bmb-3\b/);
+      const hidden = render({ ...options, logo_position, show_store_name: false });
+      assert.doesNotMatch(hidden, /\bmb-3\b/);
+      assert.match(hidden, /<h1 class="sr-only"/);
+    }
+  }
+});
+
 test("renders special characters in the store name", () => {
   assert.match(render({ name: "Café & Niño ☕" }), /Café &amp; Niño ☕/);
 });

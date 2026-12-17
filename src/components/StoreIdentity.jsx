@@ -14,6 +14,7 @@ export default function StoreIdentity({ cafe, preview = false }) {
       size={Number(cafe.logo_size) || 80}
       accentColor={cafe.accent_color || "#E9C99A"}
       shape={cafe.logo_shape}
+      bottomMargin={showName}
     />
   );
 
